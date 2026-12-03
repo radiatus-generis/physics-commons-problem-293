@@ -1,0 +1,1 @@
+{"valid": true, "level": "A", "milestone": "L2", "score": 0.42857142857142855, "objective": 0.42857142857142855, "improves_record": false, "objective_interval": ["3/7", "3/7"], "message": "Certified the threshold of the 25-qubit code with a T twirl."}
