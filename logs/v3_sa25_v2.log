@@ -1,0 +1,6 @@
+=== Sampling 200 random isotropic [25, 12]_4 seeds ===
+Best random n=25 seed: best_q25=1.000000000 energy=1.685096
+=== Starting OpenMP L1-guided SA for 180.0 seconds across 2 threads ===
+[SA-L1 tid=0 n=25] steps=5882 best_q=1.000000000 best_e=1.524272
+[SA-L1 tid=1 n=25] steps=5906 best_q=1.000000000 best_e=1.575431
+Done! Total D(1/sqrt(7))>0 hits: 0, best_q_global=0.428571429

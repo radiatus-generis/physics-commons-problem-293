@@ -1,0 +1,6 @@
+=== Sweeping Four-Circulant [24, 12]_4 -> Punctured [23, 11]_4 (uncapped, cols {0,6,12,18}) ===
+[4circ24 best_q23] 4circ24_L1_c0 q_*=0.999999970 d_C=4 d_Cp=3
+[4circ24 best_q23] 4circ24_L1_c0 q_*=0.920679587 d_C=4 d_Cp=3
+[4circ24 best_q23] 4circ24_L1_c0 q_*=0.722085662 d_C=4 d_Cp=3
+[4circ24 best_q23] 4circ24_L1_c0 q_*=0.575266277 d_C=4 d_Cp=3
+[4circ24 best_q23] 4circ24_L1_c0 q_*=0.428571429 d_C=4 d_Cp=3

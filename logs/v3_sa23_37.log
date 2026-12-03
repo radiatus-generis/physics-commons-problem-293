@@ -1,0 +1,10 @@
+=== Sweeping Four-Circulant [24, 12]_4 -> Punctured [23, 11]_4 (uncapped, cols {0,6,12,18}, wt<=2 pre-filter) ===
+[4circ24 best_q23] 4circ24_L1_c0 q_*=0.722085661543 d_C=4 d_Cp=3
+[4circ24 best_q23] 4circ24_L1_c0 q_*=0.428571428571 d_C=4 d_Cp=3
+[4circ24 q<=0.430] 4circ24_L1_c0 q_*=0.428571428571 d_C=4 d_Cp=3 C_w=[C0=1 C2=0 C4=150 C6=54 C8=8100 C10=5670 C12=183222 C14=182250 C16=1425195 C18=1646082 C20=656100 C22=87480]
+Four-circulant [24,12]->[23,11] lambda=1 done: prefiltered=18, checked=74232, best_q23=0.428571429, best_e23=0.428571
+Four-circulant [24,12]->[23,11] lambda=2 done: prefiltered=36, checked=246384, best_q23=0.428571429, best_e23=0.428571
+=== Starting OpenMP L1-guided SA for 180.0 seconds across 2 threads ===
+[SA-L1 tid=0 n=23] steps=23655 best_q=0.428571429 best_e=0.428571
+[SA-L1 tid=1 n=23] steps=23768 best_q=0.428571429 best_e=0.428571
+Done! Total D(1/sqrt(7))>0 hits: 0, best_q_global=0.428571429

@@ -1,0 +1,6 @@
+Seeded n=25 with exact [[25,1,9]] BK code: d_C=4 d_Cp=9 q_*=0.428571428571 energy=0.428571
+Seeded n=27 from [[25,1,9]] + X25X26: d_C=2 d_Cp=9 q_*=1.000000000000 energy=8.500000
+=== Starting OpenMP L1-guided SA for 180.0 seconds across 2 threads ===
+[SA-L1 tid=1 n=27] steps=1452 best_q=0.999806614 best_e=1.548408
+[SA-L1 tid=0 n=27] steps=1458 best_q=1.000000000 best_e=1.613589
+Done! Total D(1/sqrt(7))>0 hits: 0, best_q_global=0.428571429

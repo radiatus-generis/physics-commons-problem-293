@@ -1,0 +1,6 @@
+Seeded n=25 from best23_seed.txt + X23X24: q_*=1.000000000 energy=8.500000 d_C=2 d_Cp=3
+Seeded n=27 from best23_seed.txt + X23X24,X25X26: q_*=1.000000000 energy=13.000000 d_C=2 d_Cp=3
+=== Starting OpenMP L1-guided SA for 180.0 seconds across 2 threads ===
+[SA-L1 tid=0 n=25] steps=5900 best_q=1.000000000 best_e=1.592911
+[SA-L1 tid=1 n=25] steps=5873 best_q=1.000000000 best_e=1.559915
+Done! Total D(1/sqrt(7))>0 hits: 0, best_q_global=0.428571429
