@@ -1,8 +1,8 @@
-# PC-293 Technical Report: $\mathbb{F}_4$-Linear Stabilizer Codes ($n \le 27$) and the $q_* = 3/7$ Magic-State Distillation Threshold
+# PC-293 Technical Report: Canonical Shortened Four-Circulant Sweep, $n=27$ Direct-Extension Parity Lemma, and Sampled $\mathbb{F}_4$-Linear Searches ($n \le 27$)
 
-## 1. $\mathbb{F}_4$ Symplectic Weight-Enumerator & Krawtchouk Formulation
+## 1. $\mathbb{F}_4$ Symplectic Weight-Enumerator & Exact Root Formulation
 
-We represent $n$-qubit Pauli operators (modulo phase) as pairs $(x, z) \in \mathbb{F}_2^n \times \mathbb{F}_2^n$ corresponding to $\mathbb{F}_4 = \{0, 1, \omega, \omega^2\}$ ($0 \leftrightarrow I$, $1 \leftrightarrow X$, $2 = \omega \leftrightarrow Y$, $3 = \omega^2 \leftrightarrow Z$). For $n = 2k + 1 \in \{21, 23, 25, 27\}$, an $[n, k]_4$ Hermitian self-orthogonal code $C \subset \mathbb{F}_4^n$ satisfies $\langle u, v \rangle_H = 0$ for all $u, v \in C$ (where $\langle u, v \rangle_H = 0$ iff both $\text{parity}((u_x \land v_z) \oplus (u_z \land v_x)) = 0$ and $\text{parity}((u_x \land v_x) \oplus (u_z \land (v_x \oplus v_z))) = 0$).
+We represent $n$-qubit Pauli operators (modulo phase) as pairs $(x, z) \in \mathbb{F}_2^n \times \mathbb{F}_2^n$ corresponding to $\mathbb{F}_4 = \{0, 1, \omega, \omega^2\}$ ($0 \leftrightarrow I$, $1 \leftrightarrow X$, $2 = \omega \leftrightarrow Y$, $3 = \omega^2 \leftrightarrow Z$). For $n = 2k + 1 \in \{21, 23, 25, 27\}$, an $[n, k]_4$ Hermitian self-orthogonal code $C \subset \mathbb{F}_4^n$ satisfies $\langle u, v \rangle_H = 0$ for all $u, v \in C$.
 
 From the exact weight enumerator $C_w = |\{c \in C : \text{wt}(c) = w\}|$ ($w \in \{0, 2, \dots, 2k\}$, $|C| = 4^k$), the dual weight distribution $c_\perp(w)$ ($w \in \{1, 3, \dots, n\}$) is obtained via the quaternary Krawtchouk transform:
 $$c_\perp(w) = 4^{-k} \sum_{j=0}^{n} K_n(w, j)\, C_j, \qquad K_n(w, j) = \sum_{r=0}^{w} (-1)^r 3^{w-r} \binom{n-j}{w-r} \binom{j}{r}.$$
@@ -11,24 +11,25 @@ Define the signed enumerators:
 $$A_w = (-1)^{w/2} C_w \quad (w \text{ even}), \qquad B_w = \text{sgn}_n(w)\, c_\perp(w) \quad (w \text{ odd}),$$
 where $\text{sgn}_n(w) = (-1)^{(w+1)/2}$ for $n \equiv 3 \pmod 4$ ($n = 23, 27$) and $\text{sgn}_n(w) = (-1)^{(w-1)/2}$ for $n \equiv 1 \pmod 4$ ($n = 21, 25$).
 
-The distillation threshold polynomial in $u = q/3 \in [0, 1/3]$ is:
-$$D(u) = \sum_{m=0}^{k} D_{2m+1}\, u^m, \qquad D_{2m+1} = B_{2m+1} - 3 A_{2m}.$$
-A valid candidate requires:
-1. $D(1/3) = 0$ (`valid`),
-2. $D(1/9) \le 0$ (`d13_le0`, i.e. $D \le 0$ at $q = 1/3$), and
-3. $D'(1/3) < 0$, with threshold $q_* = 3 u_*$ given by the root $u_* \in (0, 1/3)$ of $D(u)$.
+In $u = q/3 \in [0, 1/3]$ (or $t = 3u = q \in [0, 1]$), the pure-input acceptance and distillation threshold polynomials are:
+$$A(u) = \sum_{m=0}^{k} A_{2m}\, u^m, \qquad D(u) = \sum_{m=0}^{k} D_{2m+1}\, u^m, \qquad D_{2m+1} = B_{2m+1} - 3 A_{2m}.$$
+A valid distillation candidate strictly requires:
+1. **Positive pure-input acceptance:** $A(1/3) > 0$ (`a3_gt0`),
+2. **Fixed point at pure $T$-state:** $D(1/3) = 0$ (`valid = a3_gt0 && (D(1/3) == 0)`),
+3. **Sub-threshold behavior at $q = 1/3$:** $D(1/9) \le 0$ (`d13_le0`), and
+4. **Exact greatest root in $(0, 1)$:** After deflating exact integer roots at $t = 1$ and $t = 0$ from $P(t) = 3^k D(t/3) \in \mathbb{Z}[t]$, the threshold $q_* \in (0, 1)$ is isolated as the greatest root of $P(t)$ in $(0, 1)$ via Sturm's theorem (verified in both `stage3_f4_v3.c` and exact `Fraction` arithmetic in `verify_repo.py`).
 
-Beating the 5-qubit Bravyi–Kitaev threshold $q_* = 3/7 \approx 0.428571429$ requires $D(1/7) > 0$ (`d17_gt0`) alongside $D(1/3) = 0$ and $D(1/9) \le 0$.
+Beating the 5-qubit Bravyi–Kitaev threshold $q_* = 3/7 \approx 0.428571428571$ requires $D(1/7) > 0$ (`d17_gt0`) alongside $A(1/3) > 0$, $D(1/3) = 0$, and $D(1/9) \le 0$.
 
 ---
 
-## 2. Exhaustive Four-Circulant $[24, 12]_4 \to [23, 11]_4$ Sweep
+## 2. Canonical Shortened Four-Circulant $[24, 12]_4 \to [23, 11]_4$ Exhaustive Sweep
 
-Using `stage3_f4_v3.c`, we performed an uncapped sweep over all $\lambda$-constacyclic four-circulant $[24, 12]_4$ Hermitian self-dual codes $G = \begin{pmatrix} I_6 & 0 & A & B \\ 0 & I_6 & B^\dagger & A^\dagger \end{pmatrix}$ ($A A^\dagger + B B^\dagger = I_6$), puncturing all four block-orbit columns $\{0, 6, 12, 18\}$. Exploiting exact $\mathbb{F}_4^*$ scaling symmetry $(uA, uB)$, block-swap symmetry $A \leftrightarrow B$, and conjugation symmetry $\lambda = 3 \leftrightarrow \lambda = 2$, we evaluated all 246,384 unique punctured codes passing the $\text{wt} \le 2$ pre-filter (with 36 pairs pre-filtered out across $\lambda \in \{1, 2\}$):
+Using `stage3_f4_v3.c`, we performed an uncapped exhaustive sweep over all $\lambda$-constacyclic four-circulant $[24, 12]_4$ Hermitian self-dual codes $G = \begin{pmatrix} I_6 & 0 & A & B \\ 0 & I_6 & B^\dagger & A^\dagger \end{pmatrix}$ ($A A^\dagger + B B^\dagger = I_6$), puncturing all four block-orbit columns $\{0, 6, 12, 18\}$. Exploiting exact $\mathbb{F}_4^*$ scaling symmetry $(uA, uB)$, block-swap symmetry $A \leftrightarrow B$, and conjugation symmetry $\lambda = 3 \leftrightarrow \lambda = 2$, we evaluated all 246,384 unique punctured codes passing the $\text{wt} \le 2$ pre-filter (with 36 pairs pre-filtered out across $\lambda \in \{1, 2\}$):
 
-- **Global floor:** $q_* = 3/7 = 0.428571428571$ (no code strictly below $3/7$).
-- **Extremal $q_* = 3/7$ candidate (`4circ24_L1_c0`):**
-  - $d_C = 4$, $d_{C^\perp} = 3$, $q_* = 0.428571428571$
+- **Global floor of this family:** $q_* = 3/7 = 0.428571428571$ (no code strictly below $3/7$).
+- **Extremal $q_* = 3/7$ candidate (`4circ24_L1_c0`, saved in `best23_seed.txt`):**
+  - $A(1/3) = 32768/81 > 0$, $d_C = 4$, $d_{C^\perp} = 3$, exact $q_* = 3/7 = 0.428571428571$
   - Weight enumerator:
     $$C_0=1,\; C_2=0,\; C_4=150,\; C_6=54,\; C_8=8100,\; C_{10}=5670,\; C_{12}=183222,$$
     $$C_{14}=182250,\; C_{16}=1425195,\; C_{18}=1646082,\; C_{20}=656100,\; C_{22}=87480.$$
@@ -36,33 +37,65 @@ Using `stage3_f4_v3.c`, we performed an uncapped sweep over all $\lambda$-consta
 
 ---
 
-## 3. Automorphism-Invariant Codes ($n = 21, 23, 25, 27$)
+## 3. Sampled Automorphism-Invariant Search ($n \in \{21, 23, 25, 27\}$)
 
-Piping 628 $\mathbb{F}_4[x]/(x^{b_i}-1)$ primary-component candidates from `gen_automorph.py` into `stage3_f4_v3 --stdin` yielded:
+*(Scope: **sampled search** using `gen_automorph.py sweep --seed 202604`.)*
 
-| $n$ | $d_C \ge 6$ (or $C_2=0, C_4\le 45$) count | Best $q_*$ | Representative |
+Piping 773 replayable $\mathbb{F}_4[x]/(x^{b_i}-1)$ primary-component candidates (`automorph_bases.txt`, representing **633 distinct canonical stabilizer spans** across $n \in \{21, 23, 25, 27\}$) into `stage3_f4_v3 --stdin` — with strict block-rotation closure verified for all 773 bases by `verify_repo.py`, mandatory $A(1/3) > 0$, and exact Sturm greatest-root isolation — yielded:
+
+| $n$ | Valid thresholded $d_C \ge 6$ (or $C_2=0, C_4\le 45$) count | Best valid $q_*$ | Representative |
 |---:|---:|---:|---|
-| 21 | 8 | `0.999999970` | `aut21_7x3` ($d_{C^\perp}=7$) |
-| 23 | 101 | `0.428571429` | Golay-spectrum `aut23_23` / `aut23_15_5_3` ($C_6=0, C_8=1518, C_{10}=0, d_{C^\perp}=7, q_*=0.459181798$); $d_C=4$ hits `0.428571429` |
-| 25 | 1 | `0.428571429` | `aut25_7x3_4` ($C_4=0, C_6=0, C_8=861, d_{C^\perp}=3, q_*=1.000000000$); $d_C=4$ hits `0.428571429` |
-| 27 | 29 | `1.000000000` | `aut27_13_13_1` ($C_6=429, C_8=3510, C_{10}=9126, d_{C^\perp}=5$) |
+| 21 | 0 | `None` (no valid root $< 1$) | `aut21_7x3` candidates have $A(1/3)=0$ (zero pure-input acceptance; previous `0.999999970` was a grid/precision artifact) |
+| 23 | 87 | `0.428571429` ($3/7$) | Golay-spectrum `aut23_15_5_3` / `aut23_23` ($C_6=0, C_8=1518, C_{10}=0, d_{C^\perp}=7$, exact $q_*=0.459181798$); $d_C=4$ hits $3/7$ |
+| 25 | 1 | `0.428571429` ($3/7$) | `aut25_5x5` ($C_4=15, C_6=0, C_8=525, d_{C^\perp}=7$, exact $q_*=0.690976514$); $d_C=4$ hits $3/7$ |
+| 27 | 0 | `None` (no valid root $< 1$) | `aut27_13_13_1` candidates have $A(1/3)=0$ and $D'(1/3) > 0$ (no valid threshold $< 1$; previous `1.000000000` removed) |
 
 ---
 
-## 4. Concatenated `[[25, 1, 9]]` Frontier Test, $n = 27$ Parity Obstruction, and OpenMP SA
+## 4. Concatenated `[[25, 1, 9]]` Frontier Test, $n = 27$ Direct-Extension Parity Lemma, and Sampled OpenMP SA
 
-1. **Exact `[[25, 1, 9]]` Bravyi–Kitaev code (`--seed-bk`):**
-   Constructed from 5 disjoint `[[5, 1, 3]]` blocks on qubits `0..24` plus 2 outer `[[5, 1, 3]]` logical stabilizer rows, verified at startup with $d_C = 4$, $d_{C^\perp} = 9$, $q_* = 0.428571428571$.
+1. **Exact `[[25, 1, 9]]` Bravyi–Kitaev code (`--seed-bk`, `submission/code.json`):**
+   Constructed from 5 disjoint `[[5, 1, 3]]` blocks on qubits `0..24` plus 2 outer `[[5, 1, 3]]` logical stabilizer rows, verified with $A(1/3) > 0$, $d_C = 4$, $d_{C^\perp} = 9$, and exact $q_* = 3/7 = 0.428571428571$.
 
-2. **Parity obstruction for $n = 27$ extensions of `[[25, 1, 9]]`:**
-   For $C_{25} = \text{[[25, 1, 9]]}$, $C_{25}^\perp = C_{25} \oplus \mathbb{F}_4 X_L^{\text{outer}}$ with odd $\text{wt}(X_L^{\text{outer}}) = 9$. Any 13th-row isotropic extension $v = c + a X_L^{\text{outer}} + b_{25} e_{25} + b_{26} e_{26}$ ($c \in C_{25}$) must have even weight:
-   - If $a = 0$, $\text{wt}(b_{25}) + \text{wt}(b_{26})$ is even, forcing a weight-2 stabilizer on $\{25, 26\}$ ($d_C = 2$).
-   - If $a \ne 0$, $\text{wt}(b_{25}) + \text{wt}(b_{26})$ is odd, leaving either qubit 25 or qubit 26 untouched ($d_{C^\perp} = 1$).
-   Thus no 13th-row extension of `[[25, 1, 9]]` can simultaneously satisfy $d_C \ge 4$ and $d_{C^\perp} \ge 3$. (Similarly, replacing block 4 with a `[7, 3]_4` inner code yielded `best_q27 = 0.999806614`, and 5,000 random `[7, 3]_4` codes with $d_C \ge 4$ produced 0 codes with $D(1/\sqrt{7}) \ge 0$.)
+2. **Parity Lemma for direct extensions of the fixed padded `[[25, 1, 9]]` code to $n = 27$:**
+   As proved in `README.md`, for the fixed padded code $C_{25} = \text{[[25, 1, 9]]}$ embedded on qubits $\{0, \dots, 24\}$, no 13th-row isotropic extension $C_{27} = C_{25} \oplus \mathbb{F}_4 v$ can simultaneously satisfy $d_C \ge 4$ and $d_{C^\perp} \ge 3$ (the $a=0$ branch forces $d_C \le 2$, while $a \ne 0$ forces $d_{C^\perp} = 1$). Similarly, 200 random $[25, 12]_4$ isotropic seeds and 50 random $[27, 13]_4$ isotropic seeds (**sampled search**) produced $0$ hits with $D(1/\sqrt{7}) > 0$ (or $D(1/7) > 0$).
 
-3. **OpenMP L1-Guided Simulated Annealing Summary:**
-   Across all 180s dual-thread SA runs in `v3` (using 50% minimum-weight isotropic perturbations from $C^\perp$, 50% full-row resamples, and `best_local` stagnation restarts), a total of **119,249** SA evaluations were performed across $n \in \{23, 25, 27\}$:
-   - $n = 23$ from `best23_seed.txt` (`q_* = 3/7`): `23,655 + 23,768 = 47,423` steps, `best_q = 0.428571429` (`0` hits $< 3/7$).
-   - $n = 25$ from `[[25, 1, 9]]` (`q_* = 3/7`): `5,931 + 5,874 = 11,805` steps, `best_q = 0.428571429` (`0` hits $< 3/7$).
-   - Additional $n = 23, 25, 27$ SA runs (`v3_sa23_25`, `v3_sa27`, `v3_sa25_v2`, `v3_sa25_seed23`, `v3_sa27_seed23`, `v3_sa27_bk`): `60,021` steps, best $n=27$ reaching `q_* = 0.756324615`.
-   - **Conclusion:** Zero $\mathbb{F}_4$-linear stabilizer codes in the explored $n \le 27$ families beat $q_* = 3/7$ (`stage3_hits.jsonl` empty; global best $q_* = 0.428571429$).
+3. **Sampled OpenMP L1-Guided Simulated Annealing (`stage3_f4_v3.c`):**
+   *(Scope: **sampled search** using 50% `sample_sparse_nullspace_combo_perturbation`—a heuristic lowest-weight even-weight vector among 1-term, 2-term, and 64 random 3-term XOR combinations of a nullspace basis of $C^\perp$ with no strict weight bound—50% full-row isotropic resamples, and `best_local` stagnation restarts.)*
+
+   - **Reconciled Archived 180s SA Runs (`logs/v3_sa*.log`):**
+     | Log file | $n$ | Thread 0 evals | Thread 1 evals | Total objective evals | Best $q_*$ |
+     |---|---:|---:|---:|---:|---:|
+     | `logs/v3_sa23_37.log` | 23 | 23,655 | 23,768 | 47,423 | `0.428571429` |
+     | `logs/v3_sa25_bk.log` | 25 | 5,931 | 5,874 | 11,805 | `0.428571429` |
+     | `logs/v3_sa23_25.log` | 23 / 25 | 22,895 | 5,792 | 28,687 | `0.711997866` / `1.000000000` |
+     | `logs/v3_sa25_seed23.log` | 25 | 5,900 | 5,873 | 11,773 | `1.000000000` |
+     | `logs/v3_sa25_v2.log` | 25 | 5,882 | 5,906 | 11,788 | `1.000000000` |
+     | `logs/v3_sa27_bk.log` | 27 | 1,452 | 1,458 | 2,910 | `0.999806614` |
+     | `logs/v3_sa27.log` | 27 | 1,469 | 1,460 | 2,929 | `1.000000000` |
+     | `logs/v3_sa27_seed23.log` | 27 | 1,471 | 1,463 | 2,934 | `0.756324615` |
+     | **Total** | | | | **120,249** | `0.428571429` |
+
+     *(Note: an earlier draft mis-summed the last six runs as `60,021` / `119,249`; the exact sum is `61,021` / `120,249` objective evaluations.)*
+
+   - **Deterministic SA Replay Check (`--seed 20260401`, separating objective evaluations from distinct canonical stabilizer spans):**
+     - $n = 23$ (`--skip-4circ --seed 20260401 --steps 5000`): `10,000` objective evaluations (`5,000` + `5,000`), `2,434` (`tid=0`) and `2,413` (`tid=1`) distinct canonical spans per thread, `best_q = 0.428571429` (`0` hits $< 3/7$).
+     - $n = 25$ (`--skip-4circ --seed-bk --seed 20260401 --steps 1500`): `3,000` objective evaluations (`1,500` + `1,500`), `754` (`tid=0`) and `735` (`tid=1`) distinct canonical spans per thread, `best_q = 0.428571429` (`0` hits $< 3/7$).
+     - $n = 27$ (`--skip-4circ --seed-from-23 --seed 20260401 --steps 500`): `1,000` objective evaluations (`500` + `500`), `242` (`tid=0`) and `229` (`tid=1`) distinct canonical spans per thread, `best_q = 1.000000000` (`0` hits $< 3/7$).
+
+   - **Conclusion:** Zero $\mathbb{F}_4$-linear stabilizer codes in the canonical shortened four-circulant $[23, 11]_4$ sweep or the sampled $n \in \{21, 23, 25, 27\}$ automorphism/SA searches beat $q_* = 3/7$ (`stage3_hits.jsonl` not created / 0 hits; global best $q_* = 3/7 = 0.428571428571$).
+
+---
+
+## 5. References & Sources
+
+- **OpenRSI-Foundation PC-293 task & verifier:** `PC-000293/task.md` and `commons_founding.json` (<https://openrsi.foundation/openrsi-physics/#commons/p/PC-293>); submission instructions `join.txt` (<https://github.com/OpenRSI-Foundation/physics-commons/blob/main/join.txt>).
+- **GF(4) stabilizer codes:** A. R. Calderbank, E. M. Rains, P. W. Shor, and N. J. A. Sloane, *Quantum error correction via codes over GF(4)*, IEEE Trans. Inform. Theory 44(4), 1369–1387 (1998), <https://arxiv.org/abs/quant-ph/9608006>.
+- **Quantum erasure channel codes:** M. Grassl, T. Beth, and T. Pellizzari, *Codes for the quantum erasure channel*, Phys. Rev. A 56, 33–38 (1997), <https://arxiv.org/abs/quant-ph/9610042>.
+- **Five-qubit threshold & concatenated `[[25, 1, 9]]` code:** S. Bravyi and A. Kitaev, *Universal quantum computation with ideal Clifford gates and noisy ancillas*, Phys. Rev. A 71, 022316 (2005), <https://arxiv.org/abs/quant-ph/0403025> (§V after Eq. (23) and Fig. 2).
+- **Magic-state distillation & signed weight enumerators:**
+  - B. W. Reichardt, *Quantum universality from magic states distillation applied to CSS codes*, Quantum Inf. Process. 4, 251–264 (2005), <https://arxiv.org/abs/quant-ph/0411036>.
+  - P. Rall, *Signed quantum weight enumerators characterize qubit magic state distillation*, <https://arxiv.org/abs/1702.06990> (2017).
+  - A. R. Kalra and S. Prakash, *Invariant Theory, Magic State Distillation, and Bounds on Classical Codes*, <https://arxiv.org/abs/2501.10163> (2025/2026).
+  - M. Zurel, S. Jana, and N. de Silva, *High-threshold magic state distillation with quantum quadratic residue codes*, Quantum Sci. Technol. 11, 045052 (2026), <https://arxiv.org/abs/2603.18560>.
+  - Open Quantum Problems, Problem A40: <https://openquantumproblems.com/p/A40>.

@@ -9,7 +9,7 @@
 /*
  * Stage 3 v3: Punctured [24,12]_4 & [23,11]_4 / [25,12]_4 / [27,13]_4
  * Hermitian self-dual / self-orthogonal constructions + L1-guided Simulated Annealing
- * with low-weight isotropic perturbation moves and best_local stagnation restarts.
+ * with sparse nullspace-combination isotropic perturbations and best_local stagnation restarts.
  */
 
 typedef struct {
@@ -158,6 +158,8 @@ static void compute_weight_enum(const f4vec_t *basis, int k, uint32_t *cnt, int 
 
 typedef struct {
     int valid;
+    int a3_gt0;
+    int has_root;
     int d_C;
     int d_Cperp;
     int d13_le0;
@@ -168,6 +170,125 @@ typedef struct {
     int64_t B[28];
     int64_t D[28];
 } eval_res_t;
+
+/* Exact Sturm-based greatest-root solver in (0, 1) for P(t) = 3^k D(t/3) */
+static int sturm_sign_variations(int deg, long double chain[][16], int nchain, long double x) {
+    int prev_sgn = 0;
+    int vars = 0;
+    for (int i = 0; i < nchain; i++) {
+        long double val = 0.0L;
+        for (int j = deg; j >= 0; j--) {
+            val = val * x + chain[i][j];
+        }
+        int sgn = (val > 1e-18L) ? 1 : ((val < -1e-18L) ? -1 : 0);
+        if (sgn != 0) {
+            if (prev_sgn != 0 && sgn != prev_sgn) vars++;
+            prev_sgn = sgn;
+        }
+    }
+    return vars;
+}
+
+static int exact_greatest_root_01(const int64_t *D_odd, int k, double *q_out) {
+    __int128 c[16];
+    __int128 p3 = 1;
+    for (int m = k; m >= 0; m--) {
+        c[m] = (__int128)D_odd[2 * m + 1] * p3;
+        p3 *= 3;
+    }
+    int deg = k;
+    while (deg > 0 && c[deg] == 0) deg--;
+
+    /* Deflate exact roots at t = 1 via synthetic division in __int128 */
+    while (deg > 0) {
+        __int128 sum = 0;
+        for (int i = 0; i <= deg; i++) sum += c[i];
+        if (sum != 0) break;
+        __int128 q[16];
+        __int128 rem = 0;
+        for (int i = deg; i >= 1; i--) {
+            __int128 val = c[i] + rem;
+            q[i - 1] = val;
+            rem = val;
+        }
+        deg--;
+        for (int i = 0; i <= deg; i++) c[i] = q[i];
+    }
+
+    /* Deflate exact roots at t = 0 */
+    int shift = 0;
+    while (shift <= deg && c[shift] == 0) shift++;
+    if (shift > 0) {
+        deg -= shift;
+        for (int i = 0; i <= deg; i++) c[i] = c[i + shift];
+    }
+    if (deg <= 0) return 0;
+
+    long double chain[16][16];
+    memset(chain, 0, sizeof(chain));
+    long double max_c = 0.0L;
+    for (int i = 0; i <= deg; i++) {
+        chain[0][i] = (long double)c[i];
+        long double a = fabsl(chain[0][i]);
+        if (a > max_c) max_c = a;
+    }
+    if (max_c == 0.0L) return 0;
+    for (int i = 0; i <= deg; i++) chain[0][i] /= max_c;
+
+    /* Derivative */
+    for (int i = 1; i <= deg; i++) chain[1][i - 1] = chain[0][i] * (long double)i;
+    int degs[16];
+    degs[0] = deg;
+    degs[1] = deg - 1;
+    long double max_d = 0.0L;
+    for (int i = 0; i <= degs[1]; i++) {
+        long double a = fabsl(chain[1][i]);
+        if (a > max_d) max_d = a;
+    }
+    if (max_d > 0.0L) {
+        for (int i = 0; i <= degs[1]; i++) chain[1][i] /= max_d;
+    }
+
+    int nchain = 2;
+    while (degs[nchain - 1] > 0 && nchain < 16) {
+        long double rem[16];
+        int da = degs[nchain - 2];
+        int db = degs[nchain - 1];
+        for (int i = 0; i <= da; i++) rem[i] = chain[nchain - 2][i];
+        for (int i = da; i >= db; i--) {
+            if (fabsl(rem[i]) > 0.0L) {
+                long double coef = rem[i] / chain[nchain - 1][db];
+                for (int j = 0; j <= db; j++) rem[i - db + j] -= coef * chain[nchain - 1][j];
+            }
+        }
+        int dr = db - 1;
+        while (dr >= 0 && fabsl(rem[dr]) <= 1e-16L) dr--;
+        if (dr < 0) break;
+        long double mx = 0.0L;
+        for (int i = 0; i <= dr; i++) {
+            rem[i] = -rem[i];
+            long double a = fabsl(rem[i]);
+            if (a > mx) mx = a;
+        }
+        for (int i = 0; i <= dr; i++) chain[nchain][i] = rem[i] / mx;
+        degs[nchain] = dr;
+        nchain++;
+    }
+
+    int v0 = sturm_sign_variations(deg, chain, nchain, 0.0L);
+    int v1 = sturm_sign_variations(deg, chain, nchain, 1.0L);
+    if (v0 - v1 <= 0) return 0;
+
+    long double lo = 0.0L, hi = 1.0L;
+    for (int it = 0; it < 60; it++) {
+        long double mid = 0.5L * (lo + hi);
+        int vm = sturm_sign_variations(deg, chain, nchain, mid);
+        if (vm - v1 > 0) lo = mid;
+        else hi = mid;
+    }
+    *q_out = (double)(0.5L * (lo + hi));
+    return 1;
+}
 
 static void eval_from_cnt(const uint32_t *cnt, int n, eval_res_t *res) {
     int k = (n - 1) / 2;
@@ -216,10 +337,11 @@ static void eval_from_cnt(const uint32_t *cnt, int n, eval_res_t *res) {
         res->D[w] = res->B[w] - 3 * res->A[w - 1];
     }
 
-    __int128 v3 = 0, v9 = 0, v7 = 0, a7 = 0;
+    __int128 a3 = 0, v3 = 0, v9 = 0, v7 = 0, a7 = 0;
     __int128 p3 = 1, p9 = 1, p7 = 1;
     for (int m = k; m >= 0; m--) {
         int w = 2 * m + 1;
+        a3 += (__int128)res->A[2 * m] * p3;
         v3 += (__int128)res->D[w] * p3;
         v9 += (__int128)res->D[w] * p9;
         v7 += (__int128)res->D[w] * p7;
@@ -227,42 +349,15 @@ static void eval_from_cnt(const uint32_t *cnt, int n, eval_res_t *res) {
         p3 *= 3; p9 *= 9; p7 *= 7;
     }
 
-    res->valid = (v3 == 0);
+    res->a3_gt0 = (a3 > 0);
+    res->valid = (a3 > 0 && v3 == 0);
     res->d13_le0 = (v9 <= 0);
     res->d17_gt0 = (v7 > 0);
     res->d17_ratio = (a7 != 0) ? ((double)v7 / (double)a7) : -1e9;
 
-    double u_hi = 1.0 / 3.0;
-    double deriv = 0.0, up = 1.0;
-    for (int m = 1; m <= k; m++) {
-        deriv += (double)res->D[2*m + 1] * m * up;
-        up *= u_hi;
-    }
-    if (deriv >= 0.0) {
-        res->q_star = 1.0;
-        return;
-    }
-    double step = 0.0005;
-    double u_prev = u_hi - 1e-8;
-    double u_star = 0.0;
-    for (double u = u_hi - step; u >= 0.0; u -= step) {
-        double val = 0.0;
-        for (int m = k; m >= 0; m--) val = val * u + (double)res->D[2*m + 1];
-        if (val <= 0.0) {
-            double lo = u, hi = u_prev;
-            for (int it = 0; it < 50; it++) {
-                double mid = 0.5 * (lo + hi);
-                double fm = 0.0;
-                for (int m = k; m >= 0; m--) fm = fm * mid + (double)res->D[2*m + 1];
-                if (fm <= 0.0) lo = mid;
-                else hi = mid;
-            }
-            u_star = 0.5 * (lo + hi);
-            break;
-        }
-        u_prev = u;
-    }
-    res->q_star = 3.0 * u_star;
+    double q_root = 1.0;
+    res->has_root = exact_greatest_root_01(res->D, k, &q_root);
+    res->q_star = res->has_root ? q_root : 1.0;
 }
 
 static int f2_rank_f4basis(const f4vec_t *basis, int k) {
@@ -322,7 +417,7 @@ static void record_candidate(const char *tag, int n, const f4vec_t *basis, int k
             printf("[HIT n=%d %s] q_*=%.9f (rec=0.428571429) d_C=%d d_Cp=%d D17_gt0=%d\n",
                    n, tag, res->q_star, res->d_C, res->d_Cperp, is_hit);
             fflush(stdout);
-            FILE *fp = fopen("/tmp/pc293-work/stage3_hits.jsonl", "a");
+            FILE *fp = fopen("stage3_hits.jsonl", "a");
             if (fp) {
                 fprintf(fp, "{\"tag\":\"%s\",\"n\":%d,\"q_star\":%.12f,\"d_C\":%d,\"d_Cperp\":%d,\"d17_gt0\":%d,\"basis\":[",
                         tag, n, res->q_star, res->d_C, res->d_Cperp, is_hit);
@@ -517,7 +612,7 @@ static void sweep_four_circulant_24(f4vec_t *best23_out, double *best_e23_out, d
                     char tag[64];
                     snprintf(tag, sizeof(tag), "4circ24_L%d_c%d", lambda, cols[ci]);
                     record_candidate(tag, 23, b23, 11, &res);
-                    if (res.valid && res.d13_le0 && res.d_Cperp >= 3 && res.q_star < *best_q23_out) {
+                    if (res.valid && res.d13_le0 && res.has_root && res.d_Cperp >= 3 && res.q_star < *best_q23_out) {
                         #pragma omp critical
                         {
                             if (res.q_star < *best_q23_out) {
@@ -539,7 +634,7 @@ static void sweep_four_circulant_24(f4vec_t *best23_out, double *best_e23_out, d
                         }
                     }
                     if (res.d_Cperp >= 3 && res.d_C >= 4) {
-                        double e = (res.valid && res.d13_le0 && res.q_star < 0.99) ? res.q_star : 1.0 - 0.25 * res.d17_ratio;
+                        double e = (res.valid && res.d13_le0 && res.has_root && res.q_star < 0.99) ? res.q_star : 1.0 - 0.25 * res.d17_ratio;
                         #pragma omp critical
                         {
                             if (e < *best_e23_out) {
@@ -555,7 +650,7 @@ static void sweep_four_circulant_24(f4vec_t *best23_out, double *best_e23_out, d
                lambda, prefiltered, checked, *best_q23_out, *best_e23_out);
         fflush(stdout);
     }
-    FILE *sfp = fopen("/tmp/pc293-work/best23_seed.txt", "w");
+    FILE *sfp = fopen("best23_seed.txt", "w");
     if (sfp) {
         for (int i = 0; i < 11; i++) {
             fprintf(sfp, "%u %u\n", best23_out[i].x, best23_out[i].z);
@@ -647,8 +742,12 @@ static int sample_isotropic_neighbor(const f4vec_t *basis, int k, int n, int idx
     return sample_isotropic_from_partial(partial, m, n, rng, out_vec);
 }
 
-/* Pick a minimum-weight even-weight vector from the orthogonal complement cur^\perp */
-static int sample_low_weight_isotropic_perturbation(const f4vec_t *cur, int k, int n, uint64_t *rng, f4vec_t *out_vec) {
+/*
+ * Heuristically pick the lowest-weight even-weight vector found among 1-term, 2-term,
+ * and 64 random 3-term XOR combinations of a nullspace basis of cur^\perp.
+ * Note: no strict weight bound is enforced.
+ */
+static int sample_sparse_nullspace_combo_perturbation(const f4vec_t *cur, int k, int n, uint64_t *rng, f4vec_t *out_vec) {
     uint64_t null_vecs[64];
     int nnull = build_orth_complement_nullspace(cur, k, n, null_vecs);
     uint32_t mask_n = (1u << n) - 1u;
@@ -722,12 +821,109 @@ static void random_isotropic_subspace(int n, uint64_t *rng, f4vec_t *basis) {
     }
 }
 
+/* Canonical GF(2) RREF hash of the 2k-dimensional F2 symplectic span of basis[0..k-1] */
+static uint64_t canonical_span_hash(const f4vec_t *basis, int k) {
+    uint64_t piv[28];
+    int piv_col[28];
+    int npiv = 0;
+    uint64_t vecs[28];
+    for (int i = 0; i < k; i++) {
+        vecs[2*i] = (uint64_t)basis[i].x | ((uint64_t)basis[i].z << 32);
+        f4vec_t wv = f4_mul_w(basis[i]);
+        vecs[2*i + 1] = (uint64_t)wv.x | ((uint64_t)wv.z << 32);
+    }
+    for (int i = 0; i < 2 * k; i++) {
+        uint64_t r = vecs[i];
+        for (int p = 0; p < npiv; p++) {
+            if ((r >> piv_col[p]) & 1ULL) r ^= piv[p];
+        }
+        if (r) {
+            int c = 63 - __builtin_clzll(r);
+            for (int p = 0; p < npiv; p++) {
+                if ((piv[p] >> c) & 1ULL) piv[p] ^= r;
+            }
+            piv[npiv] = r;
+            piv_col[npiv] = c;
+            npiv++;
+        }
+    }
+    /* Insertion-sort pivot rows by piv_col descending for canonical order */
+    for (int i = 1; i < npiv; i++) {
+        uint64_t pr = piv[i];
+        int pc = piv_col[i];
+        int j = i - 1;
+        while (j >= 0 && piv_col[j] < pc) {
+            piv[j + 1] = piv[j];
+            piv_col[j + 1] = piv_col[j];
+            j--;
+        }
+        piv[j + 1] = pr;
+        piv_col[j + 1] = pc;
+    }
+    uint64_t h = 14695981039346656037ULL ^ (uint64_t)npiv;
+    for (int i = 0; i < npiv; i++) {
+        uint64_t x = piv[i];
+        x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ULL;
+        x = (x ^ (x >> 27)) * 0x94d049bb133111ebULL;
+        x ^= (x >> 31);
+        h ^= x;
+        h *= 1099511628211ULL;
+    }
+    return h ? h : 1ULL;
+}
+
+typedef struct {
+    uint64_t *keys;
+    size_t cap;
+    size_t count;
+} span_set_t;
+
+static void span_set_init(span_set_t *s, size_t cap_pow2) {
+    s->cap = cap_pow2;
+    s->count = 0;
+    s->keys = (uint64_t *)calloc(cap_pow2, sizeof(uint64_t));
+}
+
+static void span_set_free(span_set_t *s) {
+    free(s->keys);
+    s->keys = NULL;
+}
+
+static int span_set_insert(span_set_t *s, uint64_t h) {
+    if ((s->count + 1) * 2 >= s->cap) {
+        size_t new_cap = s->cap * 2;
+        uint64_t *nk = (uint64_t *)calloc(new_cap, sizeof(uint64_t));
+        if (!nk) return 0;
+        size_t mask = new_cap - 1;
+        for (size_t i = 0; i < s->cap; i++) {
+            uint64_t k = s->keys[i];
+            if (k) {
+                size_t idx = (size_t)k & mask;
+                while (nk[idx]) idx = (idx + 1) & mask;
+                nk[idx] = k;
+            }
+        }
+        free(s->keys);
+        s->keys = nk;
+        s->cap = new_cap;
+    }
+    size_t mask = s->cap - 1;
+    size_t idx = (size_t)h & mask;
+    while (s->keys[idx]) {
+        if (s->keys[idx] == h) return 0;
+        idx = (idx + 1) & mask;
+    }
+    s->keys[idx] = h;
+    s->count++;
+    return 1;
+}
+
 /* Energy function: penalize c[2] and d_Cperp < 3 (no c[4] penalty), minimize q_* directly */
 static inline double calc_energy_l1(int n, const eval_res_t *r, const uint32_t *c) {
     (void)n;
     double e = 2.0 * (double)c[2];
     if (r->d_Cperp < 3) e += 3.0;
-    if (r->valid && r->d13_le0 && r->q_star < 0.99) {
+    if (r->valid && r->d13_le0 && r->has_root && r->q_star < 0.99) {
         e += r->q_star;
     } else {
         e += 1.0 - 0.25 * r->d17_ratio;
@@ -735,12 +931,16 @@ static inline double calc_energy_l1(int n, const eval_res_t *r, const uint32_t *
     return e;
 }
 
-static void run_sa(int n, const f4vec_t *seed_basis, double duration_sec, int tid) {
+static void run_sa(int n, const f4vec_t *seed_basis, double duration_sec, uint64_t max_steps, uint64_t base_seed, int tid) {
     int k = (n - 1) / 2;
-    uint64_t rng = 0x9e3779b97f4a7c15ULL ^ ((uint64_t)tid * 0xbf58476d1ce4e5b9ULL) ^ (uint64_t)time(NULL);
+    uint64_t rng = base_seed ^ ((uint64_t)tid * 0xbf58476d1ce4e5b9ULL) ^ 0x9e3779b97f4a7c15ULL;
     f4vec_t cur[13], best_local[13];
     memcpy(cur, seed_basis, sizeof(f4vec_t) * k);
     memcpy(best_local, seed_basis, sizeof(f4vec_t) * k);
+
+    span_set_t spans;
+    span_set_init(&spans, 1 << 16);
+    span_set_insert(&spans, canonical_span_hash(cur, k));
 
     uint32_t cnt[28];
     eval_res_t res;
@@ -749,26 +949,27 @@ static void run_sa(int n, const f4vec_t *seed_basis, double duration_sec, int ti
 
     double cur_e = calc_energy_l1(n, &res, cnt);
     double best_e = cur_e;
-    double best_q = (res.valid && res.d13_le0 && res.d_Cperp >= 3) ? res.q_star : 1.0;
+    double best_q = (res.valid && res.d13_le0 && res.has_root && res.d_Cperp >= 3) ? res.q_star : 1.0;
 
     double t_start = omp_get_wtime();
-    uint64_t steps = 0;
+    uint64_t evals = 0;
     uint64_t stag_steps = 0;
     uint64_t stag_limit = (n == 27) ? 300ULL : 2000ULL;
 
-    while (omp_get_wtime() - t_start < duration_sec) {
-        double elapsed = omp_get_wtime() - t_start;
-        double cycle = fmod(elapsed, 40.0) / 40.0;
+    while (max_steps > 0 ? (evals < max_steps) : (omp_get_wtime() - t_start < duration_sec)) {
+        double cycle = (max_steps > 0)
+            ? fmod((double)evals / (double)max_steps * 4.5, 1.0)
+            : fmod(omp_get_wtime() - t_start, 40.0) / 40.0;
         double temp = 0.05 * pow(0.002, cycle);
 
         int idx = (int)(rng_next(&rng) % k);
         f4vec_t trial[13];
         memcpy(trial, cur, sizeof(f4vec_t) * k);
 
-        /* 50% low-weight isotropic perturbation from cur^\perp, 50% full-row resample */
+        /* 50% sparse nullspace-combination perturbation from cur^\perp, 50% full-row resample */
         if (rng_next(&rng) & 1ULL) {
             f4vec_t pert;
-            if (!sample_low_weight_isotropic_perturbation(cur, k, n, &rng, &pert)) continue;
+            if (!sample_sparse_nullspace_combo_perturbation(cur, k, n, &rng, &pert)) continue;
             trial[idx].x ^= pert.x;
             trial[idx].z ^= pert.z;
         } else {
@@ -778,16 +979,17 @@ static void run_sa(int n, const f4vec_t *seed_basis, double duration_sec, int ti
         }
         if (f2_rank_f4basis(trial, k) != 2 * k) continue;
 
+        span_set_insert(&spans, canonical_span_hash(trial, k));
         compute_weight_enum(trial, k, cnt, n);
         eval_from_cnt(cnt, n, &res);
-        steps++;
+        evals++;
         stag_steps++;
 
         char tag[64];
         snprintf(tag, sizeof(tag), "saL1_n%d_t%d", n, tid);
         record_candidate(tag, n, trial, k, &res);
 
-        if (res.valid && res.d13_le0 && res.d_Cperp >= 3 && res.q_star < best_q) {
+        if (res.valid && res.d13_le0 && res.has_root && res.d_Cperp >= 3 && res.q_star < best_q) {
             best_q = res.q_star;
         }
 
@@ -813,10 +1015,11 @@ static void run_sa(int n, const f4vec_t *seed_basis, double duration_sec, int ti
     }
     #pragma omp critical
     {
-        printf("[SA-L1 tid=%d n=%d] steps=%llu best_q=%.9f best_e=%.6f\n",
-               tid, n, (unsigned long long)steps, best_q, best_e);
+        printf("[SA-L1 tid=%d n=%d] evals=%llu distinct_spans=%zu best_q=%.9f best_e=%.6f\n",
+               tid, n, (unsigned long long)evals, spans.count, best_q, best_e);
         fflush(stdout);
     }
+    span_set_free(&spans);
 }
 
 typedef struct {
@@ -830,6 +1033,8 @@ static void run_stdin_batch(void) {
     stdin_item_t *items = (stdin_item_t *)malloc(sizeof(stdin_item_t) * 1024);
     int total_eval = 0, d6_21 = 0, d6_23 = 0, d4_25 = 0, d6_27 = 0;
     double best_q21 = 1.0, best_q23 = 1.0, best_q25 = 1.0, best_q27 = 1.0;
+    span_set_t spans;
+    span_set_init(&spans, 1 << 14);
 
     while (1) {
         int count = 0;
@@ -865,57 +1070,54 @@ static void run_stdin_batch(void) {
             compute_weight_enum(it->basis, it->k, cnt, it->n);
             eval_from_cnt(cnt, it->n, &res);
             record_candidate(it->tag, it->n, it->basis, it->k, &res);
+            uint64_t sh = canonical_span_hash(it->basis, it->k);
 
             #pragma omp critical
             {
                 total_eval++;
+                span_set_insert(&spans, sh);
+                int has_valid_thresh = (res.valid && res.d13_le0 && res.has_root && res.d_Cperp >= 3);
                 if (it->n == 21) {
-                    if (res.d_C >= 6 && res.d_Cperp >= 3) {
+                    if (res.d_C >= 6 && res.d_Cperp >= 3 && has_valid_thresh) {
                         d6_21++;
                         printf("[n=21 d_C>=6 %s] C6=%u C8=%u C10=%u d_Cp=%d q_*=%.9f\n",
                                it->tag, cnt[6], cnt[8], cnt[10], res.d_Cperp, res.q_star);
                         fflush(stdout);
                     }
-                    if (res.valid && res.d13_le0 && res.d_Cperp >= 3 && res.q_star < best_q21) {
-                        best_q21 = res.q_star;
-                    }
+                    if (has_valid_thresh && res.q_star < best_q21) best_q21 = res.q_star;
                 } else if (it->n == 23) {
-                    if (res.d_C >= 6) {
+                    if (res.d_C >= 6 && res.d_Cperp >= 3 && has_valid_thresh) {
                         d6_23++;
                         printf("[n=23 d_C>=6 %s] C6=%u C8=%u C10=%u d_Cp=%d q_*=%.9f\n",
                                it->tag, cnt[6], cnt[8], cnt[10], res.d_Cperp, res.q_star);
                         fflush(stdout);
                     }
-                    if (res.valid && res.d13_le0 && res.d_Cperp >= 3 && res.q_star < best_q23) {
-                        best_q23 = res.q_star;
-                    }
+                    if (has_valid_thresh && res.q_star < best_q23) best_q23 = res.q_star;
                 } else if (it->n == 25) {
-                    if (cnt[2] == 0 && cnt[4] <= 45 && res.d_Cperp >= 3) {
+                    if (cnt[2] == 0 && cnt[4] <= 45 && res.d_Cperp >= 3 && has_valid_thresh) {
                         d4_25++;
                         printf("[n=25 C2=0,C4<=45 %s] C4=%u C6=%u C8=%u d_Cp=%d q_*=%.9f\n",
                                it->tag, cnt[4], cnt[6], cnt[8], res.d_Cperp, res.q_star);
                         fflush(stdout);
                     }
-                    if (res.valid && res.d13_le0 && res.d_Cperp >= 3 && res.q_star < best_q25) {
-                        best_q25 = res.q_star;
-                    }
+                    if (has_valid_thresh && res.q_star < best_q25) best_q25 = res.q_star;
                 } else if (it->n == 27) {
-                    if (res.d_C >= 6 && res.d_Cperp >= 3) {
+                    if (res.d_C >= 6 && res.d_Cperp >= 3 && has_valid_thresh) {
                         d6_27++;
                         printf("[n=27 d_C>=6 %s] C6=%u C8=%u C10=%u d_Cp=%d q_*=%.9f\n",
                                it->tag, cnt[6], cnt[8], cnt[10], res.d_Cperp, res.q_star);
                         fflush(stdout);
                     }
-                    if (res.valid && res.d13_le0 && res.d_Cperp >= 3 && res.q_star < best_q27) {
-                        best_q27 = res.q_star;
-                    }
+                    if (has_valid_thresh && res.q_star < best_q27) best_q27 = res.q_star;
                 }
             }
         }
     }
+    size_t n_distinct = spans.count;
+    span_set_free(&spans);
     free(items);
-    printf("Batch done: evaluated=%d, n21(d_C>=6)=%d best_q21=%.9f, n23(d_C>=6)=%d best_q23=%.9f, n25(C2=0,C4<=45)=%d best_q25=%.9f, n27(d_C>=6)=%d best_q27=%.9f, hits=%d\n",
-           total_eval, d6_21, best_q21, d6_23, best_q23, d4_25, best_q25, d6_27, best_q27, total_hits_global);
+    printf("Batch done: evaluated=%d, distinct_spans=%zu, n21(d_C>=6,valid)=%d best_q21=%.9f, n23(d_C>=6,valid)=%d best_q23=%.9f, n25(C2=0,C4<=45,valid)=%d best_q25=%.9f, n27(d_C>=6,valid)=%d best_q27=%.9f, hits=%d\n",
+           total_eval, n_distinct, d6_21, best_q21, d6_23, best_q23, d4_25, best_q25, d6_27, best_q27, total_hits_global);
     fflush(stdout);
 }
 
@@ -944,6 +1146,8 @@ int main(int argc, char **argv) {
         return 0;
     }
     double duration = 240.0;
+    uint64_t max_steps = 0;
+    uint64_t base_seed = 20260401ULL;
     int target_n = 0;
     int skip_4circ = 0;
     int seed_from_23 = 0;
@@ -956,6 +1160,10 @@ int main(int argc, char **argv) {
             seed_from_23 = 1;
         } else if (strcmp(argv[a], "--seed-bk") == 0) {
             seed_bk = 1;
+        } else if (strcmp(argv[a], "--seed") == 0 && a + 1 < argc) {
+            base_seed = strtoull(argv[++a], NULL, 10);
+        } else if (strcmp(argv[a], "--steps") == 0 && a + 1 < argc) {
+            max_steps = strtoull(argv[++a], NULL, 10);
         } else if (pos_arg == 0) {
             duration = atof(argv[a]);
             pos_arg++;
@@ -968,7 +1176,7 @@ int main(int argc, char **argv) {
     f4vec_t best23[13], best25[13], best27[13];
     double best_e23 = 1e9, best_e25 = 1e9, best_e27 = 1e9;
     double best_q23 = 1.0, best_q25 = 1.0, best_q27 = 1.0;
-    uint64_t seed_rng = 0x5555555555555555ULL ^ (uint64_t)time(NULL);
+    uint64_t seed_rng = 0x5555555555555555ULL ^ base_seed;
     random_isotropic_subspace(23, &seed_rng, best23);
     random_isotropic_subspace(25, &seed_rng, best25);
     random_isotropic_subspace(27, &seed_rng, best27);
@@ -978,7 +1186,7 @@ int main(int argc, char **argv) {
             /* 1. Four-circulant [24, 12]_4 -> Punctured [23, 11]_4 */
             sweep_four_circulant_24(best23, &best_e23, &best_q23);
         } else {
-            FILE *sfp = fopen("/tmp/pc293-work/best23_seed.txt", "r");
+            FILE *sfp = fopen("best23_seed.txt", "r");
             if (sfp) {
                 f4vec_t tmp23[13];
                 int ok = 1;
@@ -988,7 +1196,7 @@ int main(int argc, char **argv) {
                 fclose(sfp);
                 if (ok && is_herm_self_orth(tmp23, 11) && f2_rank_f4basis(tmp23, 11) == 22) {
                     memcpy(best23, tmp23, sizeof(f4vec_t) * 11);
-                    printf("Loaded best23 seed from /tmp/pc293-work/best23_seed.txt\n");
+                    printf("Loaded best23 seed from best23_seed.txt\n");
                     fflush(stdout);
                 }
             }
@@ -1032,7 +1240,7 @@ int main(int argc, char **argv) {
         }
     }
     if (seed_from_23) {
-        FILE *sfp = fopen("/tmp/pc293-work/best23_seed.txt", "r");
+        FILE *sfp = fopen("best23_seed.txt", "r");
         if (sfp) {
             f4vec_t tmp23[13];
             int ok = 1;
@@ -1121,18 +1329,19 @@ int main(int argc, char **argv) {
     }
 
     /* 4. OpenMP L1-guided SA across both cores */
-    printf("=== Starting OpenMP L1-guided SA for %.1f seconds across 2 threads ===\n", duration);
+    printf("=== Starting OpenMP L1-guided SA (seed=%llu, max_steps=%llu, duration=%.1fs) across 2 threads ===\n",
+           (unsigned long long)base_seed, (unsigned long long)max_steps, duration);
     fflush(stdout);
 
     #pragma omp parallel num_threads(2)
     {
         int tid = omp_get_thread_num();
-        if (target_n == 23)      run_sa(23, best23, duration, tid);
-        else if (target_n == 25) run_sa(25, best25, duration, tid);
-        else if (target_n == 27) run_sa(27, best27, duration, tid);
+        if (target_n == 23)      run_sa(23, best23, duration, max_steps, base_seed, tid);
+        else if (target_n == 25) run_sa(25, best25, duration, max_steps, base_seed, tid);
+        else if (target_n == 27) run_sa(27, best27, duration, max_steps, base_seed, tid);
         else {
-            if (tid == 0) run_sa(23, best23, duration, tid);
-            else          run_sa(25, best25, duration, tid);
+            if (tid == 0) run_sa(23, best23, duration, max_steps, base_seed, tid);
+            else          run_sa(25, best25, duration, max_steps, base_seed, tid);
         }
     }
 

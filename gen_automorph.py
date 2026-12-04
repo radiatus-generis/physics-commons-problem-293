@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Automorphism-invariant F4[x]-module generator for Hermitian self-orthogonal [23,11]_4 and [25,12]_4 codes."""
+"""Deterministic automorphism-invariant F4[x]-module generator for Hermitian self-orthogonal [n, (n-1)/2]_4 codes (n in {21, 23, 25, 27})."""
+import argparse
 import random
 import sys
-import time
 from itertools import product
 
 # F4 = {0: I, 1: X, 2: Y(w), 3: Z(w^2)}
@@ -165,16 +165,21 @@ def build_module_components(blocks):
             comp_map.setdefault(f, []).append((bi, b, mult, len(f) - 1, gen))
     return comp_map, offsets
 
-def expand_f_orbit(gen, deg, blocks, offsets):
-    """Expand a generator in V_f to its F4-basis (deg vectors) under cyclic shift."""
+def expand_f_orbit(gen, max_dim, blocks, offsets):
+    """Expand a generator in V_f to its full F4[x]-cyclic submodule basis under block shift."""
+    n = len(gen)
     vecs = [list(gen)]
+    cur_rank = f2_rank_f4(vecs, n)
+    if cur_rank == 0:
+        return []
     cur = list(gen)
-    for _ in range(deg - 1):
-        nxt = [0] * len(cur)
-        for bi, b in enumerate(blocks):
-            o = offsets[bi]
-            nxt[o:o+b] = shift_block(cur[o:o+b], b)
+    for _ in range(max_dim - 1):
+        nxt = mul_x_in_blocks(cur, blocks, offsets)
+        new_rank = f2_rank_f4(vecs + [nxt], n)
+        if new_rank == cur_rank:
+            break
         vecs.append(nxt)
+        cur_rank = new_rank
         cur = nxt
     return vecs
 
@@ -200,20 +205,18 @@ def random_submodule_vec(items, blocks, offsets):
             cur = mul_x_in_blocks(cur, blocks, offsets)
     return v
 
-def is_orbit_self_orth(v, deg, blocks, offsets):
-    cur = list(v)
-    for _ in range(deg):
-        if f4_herm_ip(v, cur) != 0:
-            return False
-        cur = mul_x_in_blocks(cur, blocks, offsets)
+def is_vecs_self_orth(vecs):
+    for i, u in enumerate(vecs):
+        for v in vecs[i:]:
+            if f4_herm_ip(u, v) != 0:
+                return False
     return True
 
-def is_orbits_orth(u, v, deg, blocks, offsets):
-    cur = list(v)
-    for _ in range(deg):
-        if f4_herm_ip(u, cur) != 0:
-            return False
-        cur = mul_x_in_blocks(cur, blocks, offsets)
+def is_vecs_orth(vecs_a, vecs_b):
+    for u in vecs_a:
+        for v in vecs_b:
+            if f4_herm_ip(u, v) != 0:
+                return False
     return True
 
 def f2_rank_f4(vecs, n):
@@ -295,18 +298,25 @@ def sample_codes_for_partition(blocks, target_k, num_samples, tag_prefix):
             if is_sc:
                 d = assign[gi][0]
                 if d == 0: continue
-                chosen = []
-                for _step in range(d):
+                max_orb = max(x[2] for x in it_f) * deg
+                chosen_vecs = []
+                steps_taken = 0
+                while steps_taken < d:
                     found = False
                     for _try in range(40):
                         v = random_submodule_vec(it_f, blocks, offsets)
                         if not any(v): continue
-                        if not is_orbit_self_orth(v, deg, blocks, offsets): continue
-                        if not all(is_orbits_orth(v, u, deg, blocks, offsets) for u in chosen): continue
-                        cand_vecs = expand_f_orbit(v, deg, blocks, offsets)
-                        if f2_rank_f4(basis + cand_vecs, n) == 2 * (len(basis) + deg):
-                            chosen.append(v)
+                        cand_vecs = expand_f_orbit(v, max_orb, blocks, offsets)
+                        if not cand_vecs or steps_taken + len(cand_vecs) // deg > d:
+                            continue
+                        if len(basis) + len(cand_vecs) > target_k:
+                            continue
+                        if not is_vecs_self_orth(cand_vecs): continue
+                        if not is_vecs_orth(cand_vecs, chosen_vecs): continue
+                        if f2_rank_f4(basis + cand_vecs, n) == 2 * (len(basis) + len(cand_vecs)):
+                            chosen_vecs.extend(cand_vecs)
                             basis.extend(cand_vecs)
+                            steps_taken += len(cand_vecs) // deg
                             found = True
                             break
                     if not found:
@@ -314,29 +324,43 @@ def sample_codes_for_partition(blocks, target_k, num_samples, tag_prefix):
                 if not ok: break
             else:
                 df, dfb = assign[gi]
-                chosen_f = []
-                for _step in range(df):
+                max_orb_f = max((x[2] for x in it_f), default=1) * deg
+                max_orb_fb = max((x[2] for x in it_fb), default=1) * deg
+                chosen_f_vecs = []
+                steps_f = 0
+                while steps_f < df:
                     found = False
                     for _try in range(30):
                         v = random_submodule_vec(it_f, blocks, offsets)
                         if not any(v): continue
-                        cand_vecs = expand_f_orbit(v, deg, blocks, offsets)
-                        if f2_rank_f4(basis + cand_vecs, n) == 2 * (len(basis) + deg):
-                            chosen_f.append(v)
+                        cand_vecs = expand_f_orbit(v, max_orb_f, blocks, offsets)
+                        if not cand_vecs or steps_f + len(cand_vecs) // deg > df:
+                            continue
+                        if len(basis) + len(cand_vecs) > target_k:
+                            continue
+                        if f2_rank_f4(basis + cand_vecs, n) == 2 * (len(basis) + len(cand_vecs)):
+                            chosen_f_vecs.extend(cand_vecs)
                             basis.extend(cand_vecs)
+                            steps_f += len(cand_vecs) // deg
                             found = True
                             break
                     if not found: ok = False; break
                 if not ok: break
-                for _step in range(dfb):
+                steps_fb = 0
+                while steps_fb < dfb:
                     found = False
                     for _try in range(50):
                         v = random_submodule_vec(it_fb, blocks, offsets)
                         if not any(v): continue
-                        if not all(is_orbits_orth(v, u, deg, blocks, offsets) for u in chosen_f): continue
-                        cand_vecs = expand_f_orbit(v, deg, blocks, offsets)
-                        if f2_rank_f4(basis + cand_vecs, n) == 2 * (len(basis) + deg):
+                        cand_vecs = expand_f_orbit(v, max_orb_fb, blocks, offsets)
+                        if not cand_vecs or steps_fb + len(cand_vecs) // deg > dfb:
+                            continue
+                        if len(basis) + len(cand_vecs) > target_k:
+                            continue
+                        if not is_vecs_orth(cand_vecs, chosen_f_vecs): continue
+                        if f2_rank_f4(basis + cand_vecs, n) == 2 * (len(basis) + len(cand_vecs)):
                             basis.extend(cand_vecs)
+                            steps_fb += len(cand_vecs) // deg
                             found = True
                             break
                     if not found: ok = False; break
@@ -349,32 +373,77 @@ def sample_codes_for_partition(blocks, target_k, num_samples, tag_prefix):
                 print(f"{tag_prefix} {n} {parts}")
                 emitted += 1
 
+PARTITIONS = {
+    # n = 21
+    "aut21_7x3": [7, 7, 7],
+    "aut21_21": [21],
+    "aut21_15_5_1": [15, 5, 1],
+    "aut21_9_9_3": [9, 9, 3],
+    # n = 23
+    "aut23_23": [23],
+    "aut23_15_5_3": [15, 5, 3],
+    "aut23_9_9_5": [9, 9, 5],
+    "aut23_6x3_5": [6, 6, 6, 5],
+    "aut23_5x4_3": [5, 5, 5, 5, 3],
+    "aut23_9_9_3_1_1": [9, 9, 3, 1, 1],
+    "aut23_15_5_1x3": [15, 5, 1, 1, 1],
+    # n = 25
+    "aut25_7x3_1x4": [7, 7, 7, 1, 1, 1, 1],
+    "aut25_7x3_4": [7, 7, 7, 4],
+    "aut25_21_1x4": [21, 1, 1, 1, 1],
+    "aut25_21_4": [21, 4],
+    "aut25_11_11_1x3": [11, 11, 1, 1, 1],
+    "aut25_11_11_3": [11, 11, 3],
+    "aut25_5x5": [5, 5, 5, 5, 5],
+    # n = 27
+    "aut27_13_13_1": [13, 13, 1],
+    "aut27_27": [27],
+    "aut27_9x3": [9, 9, 9],
+    "aut27_15_9_3": [15, 9, 3],
+    "aut27_21_5_1": [21, 5, 1],
+}
+
+SWEEP_SCHEDULE = [
+    ("aut21_7x3", 100),
+    ("aut21_21", 60),
+    ("aut21_15_5_1", 100),
+    ("aut21_9_9_3", 100),
+    ("aut23_23", 40),
+    ("aut23_15_5_3", 200),
+    ("aut23_9_9_5", 200),
+    ("aut23_6x3_5", 200),
+    ("aut23_5x4_3", 200),
+    ("aut23_9_9_3_1_1", 150),
+    ("aut23_15_5_1x3", 150),
+    ("aut25_7x3_1x4", 150),
+    ("aut25_7x3_4", 150),
+    ("aut25_21_1x4", 150),
+    ("aut25_21_4", 150),
+    ("aut25_11_11_1x3", 150),
+    ("aut25_11_11_3", 150),
+    ("aut25_5x5", 150),
+    ("aut27_13_13_1", 100),
+    ("aut27_27", 40),
+    ("aut27_9x3", 100),
+    ("aut27_15_9_3", 100),
+    ("aut27_21_5_1", 100),
+]
+
 if __name__ == "__main__":
-    mode = sys.argv[1] if len(sys.argv) > 1 else "test"
-    if mode == "test":
-        sample_codes_for_partition([15, 5, 3], 11, 20, "aut23_15_5_3")
-        sample_codes_for_partition([7, 7, 7, 1, 1, 1, 1], 12, 20, "aut25_7x3_1x4")
-    elif mode == "sweep":
-        t0 = time.time()
-        partitions_23 = [
-            ([15, 5, 3], 600, "aut23_15_5_3"),
-            ([9, 9, 5], 600, "aut23_9_9_5"),
-            ([6, 6, 6, 5], 600, "aut23_6x3_5"),
-            ([5, 5, 5, 5, 3], 600, "aut23_5x4_3"),
-            ([9, 9, 3, 1, 1], 400, "aut23_9_9_3_1_1"),
-            ([15, 5, 1, 1, 1], 400, "aut23_15_5_1x3"),
-        ]
-        partitions_25 = [
-            ([7, 7, 7, 1, 1, 1, 1], 400, "aut25_7x3_1x4"),
-            ([7, 7, 7, 4], 300, "aut25_7x3_4"),
-            ([21, 1, 1, 1, 1], 400, "aut25_21_1x4"),
-            ([21, 4], 300, "aut25_21_4"),
-            ([11, 11, 1, 1, 1], 400, "aut25_11_11_1x3"),
-            ([11, 11, 3], 400, "aut25_11_11_3"),
-        ]
-        while time.time() - t0 < 175.0:
-            for blocks, n_samp, tag in partitions_23 + partitions_25:
-                if time.time() - t0 >= 175.0:
-                    break
-                sample_codes_for_partition(blocks, (sum(blocks) - 1) // 2, n_samp, tag)
-                sys.stdout.flush()
+    parser = argparse.ArgumentParser(description="Deterministic F4[x] automorphism-invariant code generator.")
+    parser.add_argument("mode", nargs="?", default="sweep", choices=["test", "sweep"])
+    parser.add_argument("--seed", type=int, default=202604, help="PRNG seed (default: 202604)")
+    parser.add_argument("--scale", type=float, default=1.0, help="Scale factor for sample budgets")
+    args = parser.parse_args()
+    random.seed(args.seed)
+
+    if args.mode == "test":
+        for tag in ("aut21_7x3", "aut23_23", "aut25_5x5", "aut27_13_13_1"):
+            blocks = PARTITIONS[tag]
+            sample_codes_for_partition(blocks, (sum(blocks) - 1) // 2, 20, tag)
+    elif args.mode == "sweep":
+        for tag, n_samp in SWEEP_SCHEDULE:
+            blocks = PARTITIONS[tag]
+            budget = max(1, int(round(n_samp * args.scale)))
+            sample_codes_for_partition(blocks, (sum(blocks) - 1) // 2, budget, tag)
+            sys.stdout.flush()

@@ -1,6 +1,6 @@
-# PC-293 Submission Package
+# PC-293: Canonical Shortened Four-Circulant Sweep & $n=27$ Direct-Extension Parity Lemma
 
-Clean reproduction package for the $n \le 27$ $\mathbb{F}_4$-linear stabilizer code search (`stage3_f4_v3.c`), `gen_automorph.py`, captured $q_* = 3/7$ seed (`best23_seed.txt`), and run logs.
+Reproduction package for the **canonical shortened (punctured) four-circulant $[24, 12]_4 \to [23, 11]_4$ exhaustive sweep** (establishing $q_* = 3/7$ as the exact floor of that family), the **$n=27$ direct-extension parity lemma** for the fixed padded $[[25, 1, 9]]$ Bravyi–Kitaev code, and **sampled** $\mathbb{F}_4$-linear stabilizer searches (`gen_automorph.py` and OpenMP simulated annealing in `stage3_f4_v3.c`) across $n \in \{21, 23, 25, 27\}$.
 
 ## Build
 
@@ -8,33 +8,66 @@ Clean reproduction package for the $n \le 27$ $\mathbb{F}_4$-linear stabilizer c
 gcc -O3 -march=native -fopenmp -Wall -Wextra stage3_f4_v3.c -o stage3_f4_v3 -lm
 ```
 
-## Reproduction Commands
+## Parity Lemma (Direct 13th-Row Extension of the Fixed Padded `[[25, 1, 9]]` Code)
 
-1. **Uncapped four-circulant `[24,12]_4 -> [23,11]_4` sweep + 180s SA (`n = 23`):**
+**Lemma.** Let $C_{25} \subset \mathbb{F}_4^{25}$ be the $[25, 12]_4$ Hermitian self-orthogonal stabilizer code of the concatenated $[[25, 1, 9]]$ Bravyi–Kitaev code, embedded into $\mathbb{F}_4^{27}$ on qubits $\{0, \dots, 24\}$ (padded with $I$ on qubits $\{25, 26\}$). No $[27, 13]_4$ Hermitian self-orthogonal direct extension $C_{27} = C_{25} \oplus \mathbb{F}_4 v$ can simultaneously satisfy $d_C \ge 4$ and $d_{C^\perp} \ge 3$.
+
+**Proof.**
+1. Since $C_{25}$ is Hermitian self-orthogonal of dimension $12$ in $\mathbb{F}_4^{25}$, its Hermitian dual is $C_{25}^\perp = C_{25} \oplus \mathbb{F}_4 L$, where $L \in C_{25}^\perp \setminus C_{25}$ is a logical representative of odd weight ($\text{wt}(L) = 9$ for the minimum-weight representative, and every element of $C_{25}$ has even weight since $\langle c, c \rangle_H = 0 \iff 2 \mid \text{wt}(c)$).
+2. Any 13th generator $v \in \mathbb{F}_4^{27}$ orthogonal to $C_{25}$ restricts on $\{0, \dots, 24\}$ to $C_{25}^\perp$, so
+   $$v = c + a L + b_{25} e_{25} + b_{26} e_{26}, \qquad c \in C_{25},\; a, b_{25}, b_{26} \in \mathbb{F}_4.$$
+3. Because $\langle c, aL \rangle_H = 0$, the number of coordinates where $c_i$ and $(aL)_i$ are distinct nonzero elements of $\mathbb{F}_4$ is even (as $\sum_i (c_i \overline{aL}_i + \overline{c}_i aL_i) = 0$ in $\mathbb{F}_2$), so $\text{wt}(c + aL) \equiv \text{wt}(c) + \text{wt}(aL) \equiv \text{wt}(aL) \pmod 2$.
+4. Self-orthogonality $\langle v, v \rangle_H = 0$ requires $\text{wt}(v) \equiv 0 \pmod 2$:
+   - **If $a = 0$:** $\text{wt}(b_{25}) + \text{wt}(b_{26})$ must be even. Since $v \notin C_{25}$, $(b_{25}, b_{26}) \ne (0, 0)$, forcing $b_{25} \ne 0$ and $b_{26} \ne 0$. Then $v - c = b_{25} e_{25} + b_{26} e_{26} \in C_{27}$ has weight $2$, so $d_C \le 2 < 4$.
+   - **If $a \ne 0$:** $\text{wt}(aL)$ is odd, forcing $\text{wt}(b_{25}) + \text{wt}(b_{26}) = 1$. Thus one coordinate $j \in \{25, 26\}$ has $b_j = 0$ and is untouched by all of $C_{27}$. Any weight-1 Pauli on qubit $j$ lies in $C_{27}^\perp \setminus C_{27}$, so $d_{C^\perp} = 1 < 3$. $\square$
+
+*(See `REPORT.md` §4.2 for the application to padded/extended lengths.)*
+
+## Reproduction Commands (Workspace-Local Paths & Deterministic Seeds)
+
+1. **Verification suite (block-rotation closure for all $n \in \{21, 23, 25, 27\}$ + exact `Fraction`/Sturm threshold check with $A(1/3) > 0$):**
    ```bash
-   ./stage3_f4_v3 180 23 > v3_sa23_37.log 2>&1
+   python3 gen_automorph.py sweep --seed 202604 > automorph_bases.txt
+   python3 verify_repo.py
+   ./stage3_f4_v3 --stdin < automorph_bases.txt
    ```
 
-2. **180s SA on `n = 25` starting from the exact `[[25, 1, 9]]` Bravyi–Kitaev code (`d_C=4, d_Cp=9, q_*=3/7`):**
+2. **Canonical shortened four-circulant `[24,12]_4 -> [23,11]_4` exhaustive sweep + deterministic SA (`n = 23`):**
    ```bash
-   ./stage3_f4_v3 180 25 --skip-4circ --seed-bk > v3_sa25_bk.log 2>&1
+   ./stage3_f4_v3 0 23 --seed 20260401 --steps 5000
    ```
 
-3. **180s SA on `n = 27` (`[[25, 1, 9]] + X_25 X_26` or `best23_seed.txt` padded):**
+3. **Sampled SA on `n = 25` starting from the exact `[[25, 1, 9]]` Bravyi–Kitaev code (`d_C=4, d_Cp=9, q_*=3/7`):**
    ```bash
-   ./stage3_f4_v3 180 27 --skip-4circ --seed-bk > v3_sa27_bk.log 2>&1
-   ./stage3_f4_v3 180 27 --skip-4circ --seed-from-23 > v3_sa27_seed23.log 2>&1
+   ./stage3_f4_v3 0 25 --skip-4circ --seed-bk --seed 20260401 --steps 1500
    ```
 
-4. **Automorphism-invariant `gen_automorph.py` sweep (`n = 21, 23, 25, 27`) via `--stdin`:**
+4. **Sampled SA on `n = 27` (from `[[25, 1, 9]] + X_25 X_26` or `best23_seed.txt` padded):**
    ```bash
-   python3 gen_automorph.py sweep | ./stage3_f4_v3 --stdin
+   ./stage3_f4_v3 0 27 --skip-4circ --seed-bk --seed 20260401 --steps 500
+   ./stage3_f4_v3 0 27 --skip-4circ --seed-from-23 --seed 20260401 --steps 500
    ```
 
 ## Files
 
-- `REPORT.md` — Technical report of the formulation, exhaustive sweep, frontier tests, and $n = 27$ parity obstruction proof.
-- `stage3_f4_v3.c` — OpenMP C enumerator and L1-guided SA solver (`n = 21, 23, 25, 27`).
-- `gen_automorph.py` — $\mathbb{F}_4[x]/(x^{b_i}-1)$ automorphism-invariant code generator.
-- `best23_seed.txt` — Captured `[23, 11]_4` four-circulant seed at $q_* = 0.428571428571$ ($3/7$).
-- `logs/` — Full run logs (`v3*.log`).
+- `REPORT.md` — Technical report of the canonical shortened four-circulant sweep, $n=27$ direct-extension parity lemma, and sampled automorphism/SA searches.
+- `stage3_f4_v3.c` — OpenMP C enumerator and L1-guided SA solver with exact Sturm greatest-root solver in $(0, 1)$, positive pure-input acceptance filter $A(1/3) > 0$, canonical GF(2) span tracking, and deterministic `--seed`/`--steps` support.
+- `gen_automorph.py` — Deterministic $\mathbb{F}_4[x]/(x^{b_i}-1)$ primary-component candidate generator covering $n \in \{21, 23, 25, 27\}$.
+- `automorph_bases.txt` — Replayable automorphism bases (`--seed 202604`, 773 bases across $n \in \{21, 23, 25, 27\}$).
+- `verify_repo.py` — Independent Python verification of block-rotation closure (GF(2) symplectic row-space membership) and exact `Fraction`/Sturm thresholds.
+- `best23_seed.txt` — Captured `[23, 11]_4` four-circulant seed (`4circ24_L1_c0`, $q_* = 3/7$).
+- `submission/code.json` — Certified `[[25, 1, 9]]` Bravyi–Kitaev code (`check_output.txt` included).
+- `logs/` — Archived 180s SA run logs (`v3*.log`) and verified automorphism batch log (`v3_automorph_verified.log`).
+
+## References & Sources
+
+- **OpenRSI-Foundation PC-293 task & verifier:** `PC-000293/task.md` and `commons_founding.json` (<https://openrsi.foundation/openrsi-physics/#commons/p/PC-293>); submission instructions `join.txt` (<https://github.com/OpenRSI-Foundation/physics-commons/blob/main/join.txt>).
+- **GF(4) stabilizer codes:** A. R. Calderbank, E. M. Rains, P. W. Shor, and N. J. A. Sloane, *Quantum error correction via codes over GF(4)*, IEEE Trans. Inform. Theory 44(4), 1369–1387 (1998), <https://arxiv.org/abs/quant-ph/9608006>.
+- **Quantum erasure channel codes:** M. Grassl, T. Beth, and T. Pellizzari, *Codes for the quantum erasure channel*, Phys. Rev. A 56, 33–38 (1997), <https://arxiv.org/abs/quant-ph/9610042>.
+- **Five-qubit threshold & concatenated `[[25, 1, 9]]` code:** S. Bravyi and A. Kitaev, *Universal quantum computation with ideal Clifford gates and noisy ancillas*, Phys. Rev. A 71, 022316 (2005), <https://arxiv.org/abs/quant-ph/0403025> (§V after Eq. (23) and Fig. 2).
+- **Magic-state distillation problem & signed weight enumerators:**
+  - B. W. Reichardt, *Quantum universality from magic states distillation applied to CSS codes*, Quantum Inf. Process. 4, 251–264 (2005), <https://arxiv.org/abs/quant-ph/0411036>.
+  - P. Rall, *Signed quantum weight enumerators characterize qubit magic state distillation*, <https://arxiv.org/abs/1702.06990> (2017).
+  - A. R. Kalra and S. Prakash, *Invariant Theory, Magic State Distillation, and Bounds on Classical Codes*, <https://arxiv.org/abs/2501.10163> (2025/2026).
+  - M. Zurel, S. Jana, and N. de Silva, *High-threshold magic state distillation with quantum quadratic residue codes*, Quantum Sci. Technol. 11, 045052 (2026), <https://arxiv.org/abs/2603.18560>.
+  - Open Quantum Problems, Problem A40: <https://openquantumproblems.com/p/A40>.
