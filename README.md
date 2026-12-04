@@ -1,6 +1,33 @@
 # PC-293: Canonical Shortened Four-Circulant Sweep & $n=27$ Direct-Extension Parity Lemma
 
-Reproduction package for the **canonical shortened (punctured) four-circulant $[24, 12]_4 \to [23, 11]_4$ exhaustive sweep** (covering **shortenings of parents without weight-two words**, using the **canonical $M_3$-preserving stabilizer signs** $s(P) = (-1)^{\text{wt}(P)/2}$ and the **corresponding logical $T$-axis decoding**, establishing $q_* = 3/7$ as the exact floor of that family), the **$n=27$ direct-extension parity lemma** for the fixed padded $[[25, 1, 9]]$ Bravyi–Kitaev code, and **sampled** $\mathbb{F}_4$-linear stabilizer searches (`gen_automorph.py` and OpenMP simulated annealing in `stage3_f4_v3.c`, whose C-based `long double` Sturm root solver provides **numerical** root estimates while all **certified** thresholds are verified with exact rational/integer root counting in `verify_repo.py` and `verify_certificates.py`) across $n \in \{21, 23, 25, 27\}$.
+Reproduction package for the **canonical shortened (punctured) four-circulant $[24, 12]_4 \to [23, 11]_4$ exhaustive sweep** (covering **shortenings of parents without weight-two words**, using the **canonical $M_3$-preserving stabilizer signs** $s(P) = (-1)^{\text{wt}(P)/2}$ and the **corresponding logical $T$-axis decoding**, establishing $q_* = 3/7$ as the exact floor of that family), the **$n=27$ direct-extension parity lemma** for the fixed padded $[[25, 1, 9]]$ Bravyi–Kitaev code, and **sampled** $\mathbb{F}_4$-linear stabilizer searches (`gen_automorph.py` and OpenMP simulated annealing in `stage3_f4_v3.c`, whose C-based `long double` Sturm root solver provides **numerical** root estimates while all **certified** thresholds are verified with exact rational/integer root counting in `verify_repo.py`, `verify_certificates.py`, and `family_cutoff_tally.py`) across $n \in \{21, 23, 25, 27\}$.
+
+## Logical Pauli Assignment & Signed Coset Replay (`4circ24_L1_c0`)
+
+For the signed equality witness `4circ24_L1_c0` ($n=23$, in `certificates/cutoff_sign_certificate.json`), the logical $T$-axis operators are:
+- $\bar{X} = +IXIXIIIIIIIIIIIIIXIIIII$ (weight 3 on qubits $\{1, 3, 17\}$),
+- $\bar{Z} = +IYIYIIIIIIIIIIIIIYIIIII$ (positive physical $Y$ word),
+- $\bar{Y} = i \bar{X} \bar{Z} = +IZIZIIIIIIIIIIIIIZIIIII$ (positive physical $Z$ word, since $(+X^{\otimes 3})(+Y^{\otimes 3}) = (-i) Z^{\otimes 3}$ and multiplying by $i$ gives $+Z^{\otimes 3}$).
+
+`verify_certificates.py` explicitly computes $i \bar{X} \bar{Z}$ with full phase tracking $(i)^{\text{phase}}$, verifies equality with $\bar{Y}$ (and stabilizer-coset equivalence), checks pairwise anti-commutation and commutation with all 22 signed stabilizer generators, enumerates all $2^{22}$ elements of the signed stabilizer group $S$ and all 4 signed logical cosets ($S, \bar{X}S, \bar{Y}S, \bar{Z}S$), confirms every element of $S$ has sign $+1$ on valid codewords ($s(I) = +1$, $s(g) = (-1)^{\text{wt}(g)/2}$), and verifies $A(p), B_X(p), B_Y(p), B_Z(p)$, and $D(p)$ directly from the signed coset enumerators against the integer cutoff certificate ($P(3/7) = 0$, $3^{11} A(1/3) = 71663616 > 0$, $P'(1) = -107495424 < 0$, $0$ Sturm roots in $(3/7, 1)$).
+
+## Family-Wide Symmetry Reduction & Reproducible Integer Cutoff Tally
+
+`family_cutoff_tally.py` (invoked automatically by `verify_certificates.py`) reproduces the full canonical shortened four-circulant $[24, 12]_4 \to [23, 11]_4$ sweep from scratch using exact integer/`Fraction` arithmetic under the following exact monomial/permutation equivalence relation:
+1. **$\mathbb{F}_4^*$ scaling invariance:** $(A, B) \sim (u_A A, u_B B)$ for $u_A, u_B \in \mathbb{F}_4^*$.
+2. **Circulant shift invariance:** $(A, B) \sim (x^s A, x^t B) \pmod{x^6 - \lambda}$.
+3. **Dihedral reflection/inversion ($x \mapsto x^{-1}$) & Frobenius conjugation ($\mathbb{F}_4$):** relating $\lambda = 2 \leftrightarrow \lambda = 3$ and preserving $\lambda = 1$ (and composed with conjugation for $\lambda = 2$).
+4. **Block-swap symmetry:** $A \leftrightarrow B$ (permuting $\{0, 6, 12, 18\}$ via $0 \leftrightarrow 6$, $12 \leftrightarrow 18$).
+5. **Uniform 24-coordinate shortening equivalence:** within each 6-coordinate circulant block, all 6 shortenings are equivalent under simultaneous circulant shift, reducing all 24 coordinates of a parent to the 4 block-orbit representatives $\{0, 6, 12, 18\}$.
+
+Applying the no-weight-two-word filter to the parent $[24, 12]_4$ codes yields the exact reproducible integer cutoff tally:
+- **Total canonical parent pairs:** `405` (`1,620` canonical shortened representatives across $\{0, 6, 12, 18\}$)
+- **Shortened representatives without weight-two words:** `1,612`
+- **Passing $A(1/3) > 0$ and $D(1/3) = 0$:** `380`
+- **Attaining the global floor $q_* = 3/7$:** `4`
+- **With $q_* < 3/7$:** `0`
+
+*(Note: In `stage3_f4_v3.c`, `246,384` is the unquotiented count of **distinct coordinate-labelled spans visited**—distinct $\mathbb{F}_2$-linear symplectic subspaces in canonical GF(2) RREF before quotienting by circulant shifts, dihedral reflection, and $\mathbb{F}_4$-monomial equivalences—not a count of inequivalent codes.)*
 
 ## Build
 
@@ -55,15 +82,15 @@ gcc -O3 -march=native -fopenmp -Wall -Wextra stage3_f4_v3.c -o stage3_f4_v3 -lm
 
 ## Files
 
-- `certificates/cutoff_sign_certificate.json` & `verify_certificates.py` — Standalone deterministic integer cutoff-sign certificate ($7^k D(1/7) = 0$, $3^k A(1/3) > 0$, $P'(1) < 0$, $P(999/1000) > 0$, exact Sturm root count $0$ on $(3/7, 1)$) and explicit signed equality witness (`4circ24_L1_c0`, 22 stabilizer generators + canonical $M_3$-preserving sign vector + logical $T$-axis operators).
-- `REPORT.md` — Technical report of the canonical shortened four-circulant sweep, $n=27$ direct-extension parity lemma, and sampled automorphism/SA searches.
+- `certificates/cutoff_sign_certificate.json`, `verify_certificates.py`, & `family_cutoff_tally.py` — Standalone deterministic integer cutoff-sign certificate ($7^k D(1/7) = 0$, $3^k A(1/3) > 0$, $P'(1) < 0$, $P(999/1000) > 0$, exact Sturm root count $0$ on $(3/7, 1)$), explicit signed equality witness (`4circ24_L1_c0`, 22 stabilizer generators + canonical $M_3$-preserving sign vector + logical $T$-axis operators $\bar{X}, \bar{Z}, \bar{Y} = i\bar{X}\bar{Z}$, full $2^{22}$ signed stabilizer group & 4 logical cosets replay), and reproducible family-wide integer cutoff tally (`405` canonical parents, `1,620` canonical representatives, `1,612` without weight-two words, `380` passing $A(1/3)>0, D(1/3)=0$, `4` attaining $3/7$, `0` with $q_* < 3/7$).
+- `REPORT.md` — Technical report of the canonical shortened four-circulant sweep, $n=27$ direct-extension parity lemma, canonical pure-input obstruction at $n=21, 27$, and sampled automorphism/SA searches.
 - `stage3_f4_v3.c` — OpenMP C enumerator and L1-guided SA solver with **numerical** `long double` Sturm greatest-root estimates in $(0, 1)$, positive pure-input acceptance filter $A(1/3) > 0$, canonical GF(2) span tracking, and deterministic `--seed`/`--steps` support.
 - `gen_automorph.py` — Deterministic $\mathbb{F}_4[x]/(x^{b_i}-1)$ primary-component candidate generator covering $n \in \{21, 23, 25, 27\}$.
 - `automorph_bases.txt` — Replayable automorphism bases (`--seed 202604`, 773 bases across $n \in \{21, 23, 25, 27\}$).
 - `verify_repo.py` — Independent Python verification of block-rotation closure (GF(2) symplectic row-space membership) and exact `Fraction`/Sturm rational root-counting threshold certification (including strictly positive difference immediately below $t=1$).
 - `best23_seed.txt` — Captured `[23, 11]_4` four-circulant seed (`4circ24_L1_c0`, exact $q_* = 3/7$).
 - `submission/code.json` — Certified `[[25, 1, 9]]` Bravyi–Kitaev code (logical distance $9$, full dual minimum weight $4$; `check_output.txt` included).
-- `logs/` — **Archived aggregate** 180s SA run logs (`v3*.log`, totaling 120,249 archived aggregate objective evaluations without individual per-proposal records) and verified automorphism batch log (`v3_automorph_verified.log`).
+- `logs/` — **Historical diagnostic** 180s SA run logs (`v3*.log`, totaling 120,249 archived aggregate objective evaluations from earlier pre-`a3_gt0` numerical sweeps; retained per-thread summary logs support only aggregate evaluation counts and best numerical scores, with no per-proposal trajectories) and verified automorphism batch log (`v3_automorph_verified.log`).
 
 ## References & Sources
 

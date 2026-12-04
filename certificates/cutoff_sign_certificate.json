@@ -4,7 +4,16 @@
   "family_floor": {
     "scope": "Canonical shortened (punctured) four-circulant [24, 12]_4 -> [23, 11]_4 Hermitian self-orthogonal codes, covering shortenings of parents without weight-two words (all 4 block-orbit columns {0, 6, 12, 18}), using the canonical M3-preserving stabilizer signs s(P) = (-1)^(wt(P)/2) and the corresponding logical T-axis decoding.",
     "total_parents_prefiltered_wt_le_2": 36,
-    "total_shortened_codes_evaluated": 246384,
+    "total_coordinate_labelled_spans_visited": 246384,
+    "canonical_orbit_tally": {
+      "equivalence_relation": "F4* scaling, circulant shifts, dihedral reflection/inversion, Frobenius conjugation, block-swap A<->B, and uniform 24-coordinate block-orbit shortening {0,6,12,18}",
+      "total_canonical_parents": 405,
+      "total_canonical_representatives": 1620,
+      "without_wt2_count": 1612,
+      "pass_A13_gt0_and_D13_eq0": 380,
+      "attaining_floor_3_7": 4,
+      "below_3_7": 0
+    },
     "cutoff_q_star": "3/7",
     "cutoff_u": "1/7",
     "floor_witness_tag": "4circ24_L1_c0",
@@ -161,8 +170,8 @@
       "+IIIIIIIIIIYIYIYIZIIIIII"
     ],
     "logical_x": "+IXIXIIIIIIIIIIIIIXIIIII",
-    "logical_y": "+IYIYIIIIIIIIIIIIIYIIIII",
-    "logical_z": "+IZIZIIIIIIIIIIIIIZIIIII",
+    "logical_y": "+IZIZIIIIIIIIIIIIIZIIIII",
+    "logical_z": "+IYIYIIIIIIIIIIIIIYIIIII",
     "f4_basis_xz": [
       [
         5242881,

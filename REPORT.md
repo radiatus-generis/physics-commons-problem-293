@@ -25,30 +25,47 @@ Beating the 5-qubit Bravyi–Kitaev threshold $q_* = 3/7 \approx 0.428571428571$
 
 ## 2. Canonical Shortened Four-Circulant $[24, 12]_4 \to [23, 11]_4$ Exhaustive Sweep
 
-Using `stage3_f4_v3.c`, we performed an uncapped exhaustive sweep over all $\lambda$-constacyclic four-circulant $[24, 12]_4$ Hermitian self-dual codes $G = \begin{pmatrix} I_6 & 0 & A & B \\ 0 & I_6 & B^\dagger & A^\dagger \end{pmatrix}$ ($A A^\dagger + B B^\dagger = I_6$), puncturing all four block-orbit columns $\{0, 6, 12, 18\}$. Exploiting exact $\mathbb{F}_4^*$ scaling symmetry $(uA, uB)$, block-swap symmetry $A \leftrightarrow B$, and conjugation symmetry $\lambda = 3 \leftrightarrow \lambda = 2$, we evaluated all 246,384 unique **shortenings of parents without weight-two words** (36 parent pairs with $\text{wt} \le 2$ pre-filtered out across $\lambda \in \{1, 2\}$), using the **canonical $M_3$-preserving stabilizer signs** ($s(P) = (-1)^{\text{wt}(P)/2}$) and the **corresponding logical $T$-axis decoding**:
+Using `stage3_f4_v3.c`, we performed an uncapped exhaustive sweep over $\lambda$-constacyclic four-circulant $[24, 12]_4$ Hermitian self-dual codes $G = \begin{pmatrix} I_6 & 0 & A & B \\ 0 & I_6 & B^\dagger & A^\dagger \end{pmatrix}$ ($A A^\dagger + B B^\dagger = I_6$), puncturing all four block-orbit columns $\{0, 6, 12, 18\}$. In `stage3_f4_v3.c`, exploiting $\mathbb{F}_4^*$ scaling $(uA, uB)$, block-swap $A \leftrightarrow B$, and conjugation $\lambda = 3 \leftrightarrow \lambda = 2$ visited **246,384 distinct coordinate-labelled spans** (distinct $\mathbb{F}_2$-linear symplectic subspaces in canonical GF(2) RREF before quotienting by circulant shifts, dihedral reflection, and $\mathbb{F}_4$-monomial equivalences; 36 coordinate-labelled parent pairs with $\text{wt} \le 2$ pre-filtered out across $\lambda \in \{1, 2\}$).
 
-- **Global floor of this family:** $q_* = 3/7$ (certified by exact rational/integer root counting in `verify_certificates.py` and `verify_repo.py`; no code in this family has $q_* < 3/7$).
+To provide a fast, deterministic, from-scratch integer cutoff tally (`family_cutoff_tally.py`, invoked by `verify_certificates.py`), we apply the full exact monomial/permutation equivalence relation:
+1. **$\mathbb{F}_4^*$ scaling invariance:** $(A, B) \sim (u_A A, u_B B)$ for $u_A, u_B \in \mathbb{F}_4^*$.
+2. **Circulant shift invariance:** $(A, B) \sim (x^s A, x^t B) \pmod{x^6 - \lambda}$.
+3. **Dihedral reflection/inversion ($x \mapsto x^{-1}$) & Frobenius conjugation on $\mathbb{F}_4$:** relating $\lambda = 2 \leftrightarrow \lambda = 3$ and preserving $\lambda = 1$ (and composed with conjugation for $\lambda = 2$).
+4. **Block-swap symmetry:** $A \leftrightarrow B$ (permuting $\{0, 6, 12, 18\}$ via $0 \leftrightarrow 6$, $12 \leftrightarrow 18$).
+5. **Uniform 24-coordinate shortening equivalence:** within each 6-coordinate circulant block, all 6 shortenings are equivalent under simultaneous circulant shift, reducing all 24 coordinates to the 4 block-orbit representatives $\{0, 6, 12, 18\}$.
+
+Under this equivalence relation and the no-weight-two-word filter (using the canonical $M_3$-preserving stabilizer signs $s(P) = (-1)^{\text{wt}(P)/2}$ and logical $T$-axis decoding), the exact reproducible integer cutoff tally is:
+- **Total canonical parent pairs:** `405` (`1,620` canonical shortened representatives across $\{0, 6, 12, 18\}$)
+- **Canonical shortened representatives without weight-two words:** `1,612`
+- **Passing $A(1/3) > 0$ and $D(1/3) = 0$:** `380`
+- **Attaining the global floor $q_* = 3/7$:** `4`
+- **With $q_* < 3/7$:** `0`
+
+- **Global floor of this family:** $q_* = 3/7$ (certified by exact rational/integer root counting in `verify_certificates.py`, `family_cutoff_tally.py`, and `verify_repo.py`; no code in this family has $q_* < 3/7$).
 - **Extremal $q_* = 3/7$ equality witness (`4circ24_L1_c0`, saved in `best23_seed.txt` and `certificates/cutoff_sign_certificate.json`):**
+  - Logical $T$-axis operators: $\bar{X} = +IXIXIIIIIIIIIIIIIXIIIII$, $\bar{Z} = +IYIYIIIIIIIIIIIIIYIIIII$ (positive physical $Y$ word), and $\bar{Y} = i\bar{X}\bar{Z} = +IZIZIIIIIIIIIIIIIZIIIII$ (positive physical $Z$ word). `verify_certificates.py` explicitly verifies $i\bar{X}\bar{Z} = \bar{Y}$ with full phase tracking, enumerates all $2^{22}$ elements of the signed stabilizer group $S$ and all 4 signed logical cosets ($S, \bar{X}S, \bar{Y}S, \bar{Z}S$), confirms $s(g) = +1$ on valid codewords, and matches $A(p), B_X(p), B_Y(p), B_Z(p), D(p)$ directly against the integer certificate.
   - $A(1/3) = 32768/81 > 0$ ($3^{11} A(1/3) = 71663616$), $d_C = 4$, logical distance $d_{\text{logical}} = 3$ (full dual minimum weight $3$), exact integer cutoff $7^{11} D(1/7) = 0$, $P'(1) = -107495424 < 0$, $0$ Sturm roots in $(3/7, 1)$, exact $q_* = 3/7$.
   - Weight enumerator:
     $$C_0=1,\; C_2=0,\; C_4=150,\; C_6=54,\; C_8=8100,\; C_{10}=5670,\; C_{12}=183222,$$
     $$C_{14}=182250,\; C_{16}=1425195,\; C_{18}=1646082,\; C_{20}=656100,\; C_{22}=87480.$$
-- **Best $d_C \ge 6$ four-circulant code** (from the `wt <= 4` pre-filtered sweep, 212,544 checked): `4circ24_L1_c0` with $d_C = 6$, logical distance $d_{\text{logical}} = 5$, numerical C Sturm root estimate $q_* \approx 0.738758734$ (and a $d_C = 8, d_{\text{logical}} = 7$ code at numerical $q_* \approx 0.805558479$).
+- **Best $d_C \ge 6$ four-circulant code** (from the `wt <= 4` pre-filtered sweep, `212,544` coordinate-labelled spans visited): `4circ24_L1_c0` with $d_C = 6$, logical distance $d_{\text{logical}} = 5$, numerical C Sturm root estimate $q_* \approx 0.738758734$ (and a $d_C = 8, d_{\text{logical}} = 7$ code at numerical $q_* \approx 0.805558479$).
 
 ---
 
-## 3. Sampled Automorphism-Invariant Search ($n \in \{21, 23, 25, 27\}$)
+## 3. Sampled Automorphism-Invariant Search ($n \in \{21, 23, 25, 27\}$) & Canonical Pure-Input Obstruction at $n = 21, 27$
 
 *(Scope: **sampled search** using `gen_automorph.py sweep --seed 202604`.)*
 
-Piping 773 replayable $\mathbb{F}_4[x]/(x^{b_i}-1)$ primary-component candidates (`automorph_bases.txt`, representing **633 distinct canonical stabilizer spans** across $n \in \{21, 23, 25, 27\}$) into `stage3_f4_v3 --stdin` — with strict block-rotation closure verified for all 773 bases by `verify_repo.py`, mandatory $A(1/3) > 0$, and numerical C Sturm greatest-root isolation — yielded:
+Piping 773 replayable $\mathbb{F}_4[x]/(x^{b_i}-1)$ primary-component candidates (`automorph_bases.txt`, representing **633 distinct coordinate-labelled spans**—distinct $\mathbb{F}_2$-linear symplectic subspaces in canonical GF(2) RREF before coordinate-permutation or $\mathbb{F}_4$-monomial quotienting—across $n \in \{21, 23, 25, 27\}$) into `stage3_f4_v3 --stdin` — with strict block-rotation closure verified for all 773 bases by `verify_repo.py`, mandatory $A(1/3) > 0$, and numerical C Sturm greatest-root isolation — yielded:
 
 | $n$ | Valid thresholded $d_C \ge 6$ (or $C_2=0, C_4\le 45$) count | Best valid $q_*$ | Representative |
 |---:|---:|---:|---|
-| 21 | 0 | `None` (no valid root $< 1$) | `aut21_7x3` candidates have $A(1/3)=0$ (zero pure-input acceptance; previous `0.999999970` was a grid/precision artifact) |
+| 21 | 0 | `None` (no valid root $< 1$) | All 62 `aut21_7x3` candidates have $A(1/3)=0$ (zero pure-input acceptance; previous `0.999999970` was a grid/precision artifact) |
 | 23 | 87 | `3/7` (numerical `0.428571429`) | Golay-spectrum `aut23_15_5_3` / `aut23_23` ($C_6=0, C_8=1518, C_{10}=0, d_{\text{logical}}=7$, numerical $q_* \approx 0.459181798$); $d_C=4$ hits $3/7$ |
 | 25 | 1 | `3/7` (numerical `0.428571429`) | `aut25_5x5` ($C_4=15, C_6=0, C_8=525, d_{\text{logical}}=7$, numerical $q_* \approx 0.690976514$); $d_C=4$ hits $3/7$ |
-| 27 | 0 | `None` (no valid root $< 1$) | `aut27_13_13_1` candidates have $A(1/3)=0$ and $D'(1/3) > 0$ (no valid threshold $< 1$; previous `1.000000000` removed) |
+| 27 | 0 | `None` (no valid root $< 1$) | All 63 `aut27_13_13_1` candidates have $A(1/3)=0$ (no valid threshold $< 1$; previous `1.000000000` removed) |
+
+**Canonical pure-input obstruction at lengths $n = 21$ and $n = 27$:** Under the canonical $M_3$-preserving sign convention $s(P) = (-1)^{\text{wt}(P)/2}$ and logical $T$-axis decoding, valid distillation requires positive pure-input acceptance $A(1/3) = |S| \cdot \text{Tr}(\Pi |T\rangle\langle T|^{\otimes n}) > 0$, fixed-point condition $D(1/3) = 0$, and $D(p) > 0$ for $p \in (q_*, 1/3)$ (requiring $P'(1) < 0$ at the pure endpoint $t = 1$). Across all 62 canonical $n = 21$ bases (`aut21_7x3`) and all 63 canonical $n = 27$ bases (`aut27_13_13_1`) in `automorph_bases.txt`, exact integer evaluation confirms $A(1/3) = 0$ (the pure $|T\rangle^{\otimes n}$ state has zero projection onto the code space, $\langle T^{\otimes n} | \Pi | T^{\otimes n} \rangle = 0$). Furthermore, in deterministic $n = 27$ SA (`--seed 20260401`), no code satisfies $A(1/3) > 0$, $D(1/3) = 0$, and $P'(1) < 0$ with $q_* < 1$ (either $A(1/3) = 0$ or $P'(1) \ge 0$ at $t = 1$). Thus, pure-input acceptance is obstructed for these canonical $n = 21, 27$ families.
 
 ---
 
@@ -63,25 +80,25 @@ Piping 773 replayable $\mathbb{F}_4[x]/(x^{b_i}-1)$ primary-component candidates
 3. **Sampled OpenMP L1-Guided Simulated Annealing (`stage3_f4_v3.c`):**
    *(Scope: **sampled search** using 50% `sample_sparse_nullspace_combo_perturbation`—a heuristic lowest-weight even-weight vector among 1-term, 2-term, and 64 random 3-term XOR combinations of a nullspace basis of $C^\perp$ with no strict weight bound—50% full-row isotropic resamples, and `best_local` stagnation restarts.)*
 
-   - **Archived Aggregate 180s SA Runs (`logs/v3_sa*.log`, no individual per-proposal records retained):**
-     | Log file | $n$ | Thread 0 evals | Thread 1 evals | Total objective evals | Best numerical $q_*$ |
+   - **Historical Diagnostic Archived 180s SA Runs (`logs/v3_sa*.log`, earlier pre-`a3_gt0` numerical sweeps; no individual per-proposal records retained):**
+     | Log file | $n$ | Thread 0 evals | Thread 1 evals | Total objective evals | Best numerical $q_*$ (historical diagnostic) |
      |---|---:|---:|---:|---:|---:|
      | `logs/v3_sa23_37.log` | 23 | 23,655 | 23,768 | 47,423 | `0.428571429` |
      | `logs/v3_sa25_bk.log` | 25 | 5,931 | 5,874 | 11,805 | `0.428571429` |
      | `logs/v3_sa23_25.log` | 23 / 25 | 22,895 | 5,792 | 28,687 | `0.711997866` / `1.000000000` |
      | `logs/v3_sa25_seed23.log` | 25 | 5,900 | 5,873 | 11,773 | `1.000000000` |
      | `logs/v3_sa25_v2.log` | 25 | 5,882 | 5,906 | 11,788 | `1.000000000` |
-     | `logs/v3_sa27_bk.log` | 27 | 1,452 | 1,458 | 2,910 | `0.999806614` |
+     | `logs/v3_sa27_bk.log` | 27 | 1,452 | 1,458 | 2,910 | `0.999806614` *(historical diagnostic, pre-`a3_gt0`)* |
      | `logs/v3_sa27.log` | 27 | 1,469 | 1,460 | 2,929 | `1.000000000` |
-     | `logs/v3_sa27_seed23.log` | 27 | 1,471 | 1,463 | 2,934 | `0.756324615` |
+     | `logs/v3_sa27_seed23.log` | 27 | 1,471 | 1,463 | 2,934 | `0.756324615` *(historical diagnostic, pre-`a3_gt0`)* |
      | **Total (archived aggregates)** | | | | **120,249** | `0.428571429` |
 
-     *(Note: `logs/v3_sa*.log` record only archived per-thread aggregate evaluation counts and best numerical scores, not individual per-proposal trajectories.)*
+     *(Scope limitation: `logs/v3_sa*.log` were produced by earlier pre-`a3_gt0` numerical sweeps and retain only per-thread aggregate evaluation counts and best numerical scores, without individual per-proposal trajectories; no validation claims beyond those aggregate counts and scores are drawn from them. In particular, the finite $n=27$ values `0.999806614` and `0.756324615` are historical diagnostics only and do not represent valid $A(1/3) > 0, D(1/3) = 0$ thresholds.)*
 
-   - **Deterministic SA Replay Check (`--seed 20260401`, separating objective evaluations from distinct canonical stabilizer spans):**
-     - $n = 23$ (`--skip-4circ --seed 20260401 --steps 5000`): `10,000` objective evaluations (`5,000` + `5,000`), `2,434` (`tid=0`) and `2,413` (`tid=1`) distinct canonical spans per thread, `best_q = 0.428571429` (`0` hits $< 3/7$).
-     - $n = 25$ (`--skip-4circ --seed-bk --seed 20260401 --steps 1500`): `3,000` objective evaluations (`1,500` + `1,500`), `754` (`tid=0`) and `735` (`tid=1`) distinct canonical spans per thread, `best_q = 0.428571429` (`0` hits $< 3/7$).
-     - $n = 27$ (`--skip-4circ --seed-from-23 --seed 20260401 --steps 500`): `1,000` objective evaluations (`500` + `500`), `242` (`tid=0`) and `229` (`tid=1`) distinct canonical spans per thread, `best_q = 1.000000000` (`0` hits $< 3/7$).
+   - **Deterministic SA Replay Check (`--seed 20260401`, with mandatory `a3_gt0`, separating objective evaluations from distinct coordinate-labelled spans):**
+     - $n = 23$ (`--skip-4circ --seed 20260401 --steps 5000`): `10,000` objective evaluations (`5,000` + `5,000`), `2,434` (`tid=0`) and `2,413` (`tid=1`) distinct coordinate-labelled spans per thread, `best_q = 0.428571429` (`0` hits $< 3/7$).
+     - $n = 25$ (`--skip-4circ --seed-bk --seed 20260401 --steps 1500`): `3,000` objective evaluations (`1,500` + `1,500`), `754` (`tid=0`) and `735` (`tid=1`) distinct coordinate-labelled spans per thread, `best_q = 0.428571429` (`0` hits $< 3/7$).
+     - $n = 27$ (`--skip-4circ --seed-from-23 --seed 20260401 --steps 500`): `1,000` objective evaluations (`500` + `500`), `242` (`tid=0`) and `229` (`tid=1`) distinct coordinate-labelled spans per thread, `best_q = 1.000000000` (`0` hits $< 3/7$, consistent with the canonical $n=27$ pure-input obstruction).
 
    - **Conclusion:** Zero $\mathbb{F}_4$-linear stabilizer codes in the canonical shortened four-circulant $[23, 11]_4$ sweep or the sampled $n \in \{21, 23, 25, 27\}$ automorphism/SA searches beat $q_* = 3/7$ (`stage3_hits.jsonl` not created / 0 hits; global best $q_* = 3/7 = 0.428571428571$).
 

@@ -96,6 +96,101 @@ def symplectic_ip(x1, z1, x2, z2):
     return ((x1 & z2).bit_count() ^ (z1 & x2).bit_count()) & 1
 
 
+def verify_signed_cosets_23(gens23, lx_op, ly_op, lz_op, expected_cert):
+    """
+    Enumerate all 2^22 elements of the signed stabilizer group S and all 4 signed
+    logical cosets (S, X_bar*S, Y_bar*S, Z_bar*S), verify every element of S has
+    canonical sign (-1)^(wt/2) (and +1 on valid codewords since -I not in S),
+    and verify A(p), B_X(p), B_Y(p), B_Z(p), and D(p) directly against the
+    integer cutoff certificate.
+    """
+    import numpy as np
+
+    n = 23
+    m = len(gens23)
+    assert m == 22
+
+    def enum_half(gs):
+        h = len(gs)
+        xs = np.zeros(1 << h, dtype=np.uint32)
+        zs = np.zeros(1 << h, dtype=np.uint32)
+        ss = np.ones(1 << h, dtype=np.int8)
+        for b, (gsgn, gx, gz) in enumerate(gs):
+            step = 1 << b
+            for i in range(step):
+                ph = mult_pauli_phase_mod4(xs[i], zs[i], gx, gz, n)
+                assert ph in (0, 2)
+                xs[step + i] = xs[i] ^ gx
+                zs[step + i] = zs[i] ^ gz
+                ss[step + i] = ss[i] * gsgn * (1 if ph == 0 else -1)
+        return xs, zs, ss
+
+    x1, z1, s1 = enum_half(gens23[:11])
+    x2, z2, s2 = enum_half(gens23[11:])
+    c_x1z1 = np.bitwise_count(x1 & z1).astype(np.int32)
+
+    def coset_signed_enum(lsgn, lx, lz, check_stabilizer_sign=False):
+        lx2 = lx ^ x2
+        lz2 = lz ^ z2
+        c1 = np.bitwise_count(lx & lz)
+        c2 = np.bitwise_count(x2 & z2)
+        c3 = np.bitwise_count(lz & x2)
+        c4 = np.bitwise_count(lx2 & lz2)
+        ph_l = (c1 + c2 + 2 * c3 - c4) % 4
+        assert np.all((ph_l == 0) | (ph_l == 2))
+        ls2 = lsgn * s2 * np.where(ph_l == 0, 1, -1)
+
+        pos_cnt = np.zeros(n + 1, dtype=np.int64)
+        neg_cnt = np.zeros(n + 1, dtype=np.int64)
+        for i in range(len(x2)):
+            rx = x1 ^ lx2[i]
+            rz = z1 ^ lz2[i]
+            ph = (
+                c_x1z1
+                + np.bitwise_count(lx2[i] & lz2[i])
+                + 2 * np.bitwise_count(z1 & lx2[i])
+                - np.bitwise_count(rx & rz)
+            ) % 4
+            assert np.all((ph == 0) | (ph == 2))
+            sgn = s1 * ls2[i] * np.where(ph == 0, 1, -1)
+            w = np.bitwise_count(rx | rz)
+            if check_stabilizer_sign:
+                expected_s = np.where(((w // 2) & 1) == 1, -1, 1)
+                assert np.all(sgn == expected_s), "Stabilizer sign homomorphism violated in S"
+            pos_cnt += np.bincount(w[sgn == 1], minlength=n + 1)
+            neg_cnt += np.bincount(w[sgn == -1], minlength=n + 1)
+        return (pos_cnt - neg_cnt).tolist()
+
+    s_enum = coset_signed_enum(1, 0, 0, check_stabilizer_sign=True)
+    bx_enum = coset_signed_enum(*lx_op)
+    by_enum = coset_signed_enum(*ly_op)
+    bz_enum = coset_signed_enum(*lz_op)
+
+    assert all(s_enum[w] == 0 for w in range(1, n + 1, 2))
+    assert all(bx_enum[w] == 0 for w in range(0, n, 2))
+    assert all(by_enum[w] == 0 for w in range(0, n, 2))
+    assert all(bz_enum[w] == 0 for w in range(0, n, 2))
+
+    A_even = [s_enum[w] for w in range(0, n, 2)]
+    BX_odd = [bx_enum[w] for w in range(1, n + 1, 2)]
+    BY_odd = [by_enum[w] for w in range(1, n + 1, 2)]
+    BZ_odd = [bz_enum[w] for w in range(1, n + 1, 2)]
+    assert BX_odd == BY_odd == BZ_odd
+    B_odd = [BX_odd[m] + BY_odd[m] + BZ_odd[m] for m in range(len(BX_odd))]
+    D_odd = [B_odd[m] - 3 * A_even[m] for m in range(len(A_even))]
+
+    assert A_even == expected_cert["A_even"]
+    assert B_odd == expected_cert["B_odd"]
+    assert D_odd == expected_cert["D_odd"]
+
+    k = (n - 1) // 2
+    P_t = [D_odd[m] * (3 ** (k - m)) for m in range(k + 1)]
+    assert poly_eval(P_t, Fraction(3, 7)) == 0
+    assert sum(A_even[m] * (3 ** (k - m)) for m in range(k + 1)) == expected_cert["integer_pure_acceptance_3k_A_at_1_3"] > 0
+    assert int(poly_eval(poly_deriv(P_t), Fraction(1))) == expected_cert["integer_P_prime_at_1"] < 0
+    return A_even, BX_odd, BY_odd, BZ_odd, D_odd
+
+
 def weight_enumerator_exact(gens_xz, n):
     """Exact even-weight enumerator C_0, C_2, ..., C_{n-1} using Gray-code enumeration."""
     try:
@@ -309,13 +404,44 @@ def main():
     pivs23 = gf2_rref([(gx, gz) for _, gx, gz in gens23], n23)
     assert len(pivs23) == 22
 
-    # Check logical operators
+    # Check logical operators: X_bar, Z_bar (positive Y word), Y_bar = i * X_bar * Z_bar (positive Z word)
+    logical_ops = {}
     for lkey in ("logical_x", "logical_y", "logical_z"):
-        _, lx, lz, l_len = parse_signed_pauli(wit[lkey])
+        lsgn, lx, lz, l_len = parse_signed_pauli(wit[lkey])
         assert l_len == n23
         assert not in_gf2_span(pivs23, lx, lz, n23)
         for _, gx, gz in gens23:
             assert symplectic_ip(lx, lz, gx, gz) == 0
+        logical_ops[lkey] = (lsgn, lx, lz)
+
+    sx, xx, zx = logical_ops["logical_x"]
+    sy, xy, zy = logical_ops["logical_y"]
+    sz, xz, zz = logical_ops["logical_z"]
+    # Explicit i * X_bar * Z_bar with full phase tracking (i)^phase
+    ixz_phase = (1 + mult_pauli_phase_mod4(xx, zx, xz, zz, n23)) % 4
+    assert ixz_phase in (0, 2), f"Expected real phase for i*X*Z, got i^{ixz_phase}"
+    ixz_sgn = sx * sz * (1 if ixz_phase == 0 else -1)
+    ixz_x = xx ^ xz
+    ixz_z = zx ^ zz
+    assert in_gf2_span(pivs23, ixz_x ^ xy, ixz_z ^ zy, n23), "i*X*Z must equal Y_bar up to S"
+    assert ixz_sgn == sy and (ixz_x, ixz_z) == (xy, zy), "i*X*Z must equal signed Y_bar"
+    # Verify pairwise anti-commutation of X_bar, Y_bar, Z_bar
+    assert symplectic_ip(xx, zx, xz, zz) == 1
+    assert symplectic_ip(xx, zx, xy, zy) == 1
+    assert symplectic_ip(xy, zy, xz, zz) == 1
+
+    # Enumerate all 2^22 elements of S and all 4 signed logical cosets (S, X_bar*S, Y_bar*S, Z_bar*S)
+    verify_signed_cosets_23(
+        gens23,
+        logical_ops["logical_x"],
+        logical_ops["logical_y"],
+        logical_ops["logical_z"],
+        cert["family_floor"]["integer_certificate"],
+    )
+    print(
+        "[PASS] Signed stabilizer group (2^22) & 4 logical cosets (S, X*S, Y*S, Z*S) "
+        "verified: i*X*Z = +Y_bar, s(S) = +1 on codewords, A/B_X/B_Y/B_Z/D match certificate"
+    )
 
     res23 = verify_integer_certificate(
         [(gx, gz) for _, gx, gz in gens23], n23, cert["family_floor"]["integer_certificate"]
@@ -347,7 +473,27 @@ def main():
         f"7^12*D(1/7)={res25[3]}, 3^12*A(1/3)={res25[4]}, P'(1)={res25[5]}, "
         f"sturm_roots_(3/7,1)=0"
     )
-    print("All integer cutoff-sign certificates and signed witnesses VERIFIED.")
+
+    # 3. Reproduce full canonical shortened four-circulant [24,12]_4 -> [23,11]_4 integer cutoff tally
+    from family_cutoff_tally import run_family_cutoff_tally
+
+    tally = run_family_cutoff_tally()
+    assert tally["total_canonical_parents"] == 405
+    assert tally["total_canonical_representatives"] == 1620
+    assert tally["without_wt2_count"] == 1612
+    assert tally["pass_A13_gt0_and_D13_eq0"] == 380
+    assert tally["attaining_floor_3_7"] == 4
+    assert tally["below_3_7"] == 0
+    print(
+        f"[PASS] Family-wide integer cutoff tally: "
+        f"canon_parents={tally['total_canonical_parents']}, "
+        f"canon_reps={tally['total_canonical_representatives']}, "
+        f"without_wt2={tally['without_wt2_count']}, "
+        f"pass_A13_D13={tally['pass_A13_gt0_and_D13_eq0']}, "
+        f"floor_3_7={tally['attaining_floor_3_7']}, "
+        f"below_3_7={tally['below_3_7']}"
+    )
+    print("All integer cutoff-sign certificates, signed cosets, and family tally VERIFIED.")
 
 
 if __name__ == "__main__":
