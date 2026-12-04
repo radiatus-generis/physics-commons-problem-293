@@ -221,6 +221,64 @@ def sign_variations(vals):
     return sum(1 for i in range(len(nz) - 1) if nz[i] != nz[i + 1])
 
 
+def exact_certify_threshold(P_t, q_target=Fraction(3, 7)):
+    """
+    Exact rational/integer root-counting certification on the physical interval (0, 1):
+    1. Verifies P(1) == 0 and P(q_target) == 0 exactly.
+    2. Verifies P'(1) < 0 and P(1 - eps) > 0 immediately below the pure endpoint t = 1.
+    3. Deflates t = 1, t = 0, and t = q_target, then uses an exact Fraction Sturm sequence
+       to prove 0 roots in (q_target, 1), certifying q_target as the exact greatest root in (0, 1).
+    """
+    p = poly_trim([Fraction(c) for c in P_t])
+    P_at_1 = poly_eval(p, Fraction(1))
+    P_prime_at_1 = poly_eval(poly_deriv(p), Fraction(1))
+    P_below_1_m3 = poly_eval(p, Fraction(999, 1000))
+    P_below_1_m6 = poly_eval(p, Fraction(999999, 1000000))
+    P_at_target = poly_eval(p, q_target)
+
+    # Deflate exact roots at t = 1
+    while len(p) > 1 and poly_eval(p, Fraction(1)) == 0:
+        q = [Fraction(0)] * (len(p) - 1)
+        rem = Fraction(0)
+        for i in range(len(p) - 1, 0, -1):
+            val = p[i] + rem
+            q[i - 1] = val
+            rem = val
+        p = poly_trim(q)
+
+    # Deflate exact roots at t = 0
+    while p and p[0] == 0:
+        p = p[1:]
+
+    # Count roots of deflated polynomial in (0, 1) and (q_target, 1)
+    chain = sturm_chain(p)
+    roots_0_1 = sign_variations([poly_eval(s, Fraction(0)) for s in chain]) - sign_variations(
+        [poly_eval(s, Fraction(1)) for s in chain]
+    )
+    roots_above_target = sign_variations(
+        [poly_eval(s, q_target) for s in chain]
+    ) - sign_variations([poly_eval(s, Fraction(1)) for s in chain])
+
+    return {
+        "q_target": str(q_target),
+        "P_at_1_eq0": P_at_1 == 0,
+        "P_prime_at_1": int(P_prime_at_1),
+        "P_below_1_m3_gt0": P_below_1_m3 > 0,
+        "P_below_1_m6_gt0": P_below_1_m6 > 0,
+        "P_at_target_eq0": P_at_target == 0,
+        "sturm_roots_0_1": roots_0_1,
+        "sturm_roots_above_target": roots_above_target,
+        "certified": (
+            P_at_1 == 0
+            and P_prime_at_1 < 0
+            and P_below_1_m3 > 0
+            and P_below_1_m6 > 0
+            and P_at_target == 0
+            and roots_above_target == 0
+        ),
+    }
+
+
 def exact_greatest_root_01(P_t):
     p = poly_trim([Fraction(c) for c in P_t])
     while len(p) > 1 and poly_eval(p, Fraction(1)) == 0:
@@ -281,13 +339,16 @@ def exact_analyze_basis(pairs, n):
     D_pure = sum(P_t)
     D_13 = poly_eval(P_t, Fraction(1, 3))
     q_star = exact_greatest_root_01(P_t)
+    cert = exact_certify_threshold(P_t, Fraction(3, 7))
     return {
         "d_C": d_C,
-        "d_Cp": d_Cp,
+        "d_logical": d_Cp,
+        "d_dual_full": min(d_C, d_Cp),
         "A_pure_gt0": A_pure > 0,
         "D_pure_eq0": D_pure == 0,
         "D_13_le0": D_13 <= 0,
-        "q_star": float(q_star) if q_star is not None else None,
+        "q_star_num": float(q_star) if q_star is not None else None,
+        "exact_cert": cert,
     }
 
 
@@ -321,17 +382,19 @@ def load_code_json_f4_basis(path="submission/code.json"):
 
 if __name__ == "__main__":
     verify_automorphism_closure("automorph_bases.txt")
-    print("\n=== Exact Sturm Threshold Verification (A(1/3) > 0 required) ===")
+    print("\n=== Exact Rational/Sturm Threshold Certification (A(1/3) > 0 required) ===")
     pairs25, n25 = load_code_json_f4_basis("submission/code.json")
     r25 = exact_analyze_basis(pairs25, n25)
     print(f"  submission/code.json ([[25,1,9]] BK): {r25}")
     assert r25["A_pure_gt0"] and r25["D_pure_eq0"] and r25["D_13_le0"]
-    assert abs(r25["q_star"] - 3.0 / 7.0) < 1e-12
+    assert r25["d_logical"] == 9 and r25["d_dual_full"] == 4
+    assert r25["exact_cert"]["certified"]
 
     with open("best23_seed.txt") as f:
         pairs23 = [tuple(map(int, ln.split())) for ln in f if ln.strip()]
     r23 = exact_analyze_basis(pairs23, 23)
     print(f"  best23_seed.txt (4circ24_L1_c0):     {r23}")
     assert r23["A_pure_gt0"] and r23["D_pure_eq0"] and r23["D_13_le0"]
-    assert abs(r23["q_star"] - 3.0 / 7.0) < 1e-12
+    assert r23["d_logical"] == 3 and r23["d_dual_full"] == 3
+    assert r23["exact_cert"]["certified"]
     print("All exact verifications PASSED.")

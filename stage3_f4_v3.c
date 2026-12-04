@@ -171,7 +171,8 @@ typedef struct {
     int64_t D[28];
 } eval_res_t;
 
-/* Exact Sturm-based greatest-root solver in (0, 1) for P(t) = 3^k D(t/3) */
+/* Numerical long-double Sturm-based greatest-root estimate in (0, 1) for P(t) = 3^k D(t/3).
+   Exact rational/integer root-counting certification is performed in verify_repo.py and verify_certificates.py. */
 static int sturm_sign_variations(int deg, long double chain[][16], int nchain, long double x) {
     int prev_sgn = 0;
     int vars = 0;

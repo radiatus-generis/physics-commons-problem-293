@@ -1,0 +1,291 @@
+{
+  "schema_version": "1.0",
+  "problem": "PC-293",
+  "family_floor": {
+    "scope": "Canonical shortened (punctured) four-circulant [24, 12]_4 -> [23, 11]_4 Hermitian self-orthogonal codes, covering shortenings of parents without weight-two words (all 4 block-orbit columns {0, 6, 12, 18}), using the canonical M3-preserving stabilizer signs s(P) = (-1)^(wt(P)/2) and the corresponding logical T-axis decoding.",
+    "total_parents_prefiltered_wt_le_2": 36,
+    "total_shortened_codes_evaluated": 246384,
+    "cutoff_q_star": "3/7",
+    "cutoff_u": "1/7",
+    "floor_witness_tag": "4circ24_L1_c0",
+    "integer_certificate": {
+      "n": 23,
+      "k": 11,
+      "d_C": 4,
+      "d_logical": 3,
+      "d_dual_full": 3,
+      "C_even": [
+        1,
+        0,
+        150,
+        54,
+        8100,
+        5670,
+        183222,
+        182250,
+        1425195,
+        1646082,
+        656100,
+        87480
+      ],
+      "A_even": [
+        1,
+        0,
+        150,
+        -54,
+        8100,
+        -5670,
+        183222,
+        -182250,
+        1425195,
+        -1646082,
+        656100,
+        -87480
+      ],
+      "B_odd": [
+        0,
+        30,
+        -18,
+        4050,
+        -4050,
+        183222,
+        -255150,
+        2850390,
+        -4938246,
+        3280500,
+        -962280,
+        104976
+      ],
+      "D_odd": [
+        -3,
+        30,
+        -468,
+        4212,
+        -28350,
+        200232,
+        -804816,
+        3397140,
+        -9213831,
+        8218746,
+        -2930580,
+        367416
+      ],
+      "integer_cutoff_7k_D_at_1_7": 0,
+      "integer_pure_acceptance_3k_A_at_1_3": 71663616,
+      "integer_pure_D_at_1_3": 0,
+      "integer_P_prime_at_1": -107495424,
+      "P_at_999_1000_exact": "13353166083386283755826613258131933573/125000000000000000000000000000000",
+      "sturm_roots_0_1": 1,
+      "sturm_roots_above_3_7": 0
+    }
+  },
+  "equality_witness_signed_code": {
+    "tag": "4circ24_L1_c0",
+    "n": 23,
+    "k_logical": 1,
+    "d_C": 4,
+    "d_logical": 3,
+    "d_dual_full": 3,
+    "sign_convention": "canonical M3-preserving stabilizer signs s_j = (-1)^(wt(g_j)/2)",
+    "decoding_convention": "corresponding logical T-axis decoding",
+    "stabilizer_generators": [
+      "XIIIIIIIIIIIIIIIIIZIXIX",
+      "YIIIIIIIIIIIIIIIIIXIYIY",
+      "IXIIIIIIIIIIIIIIIXIZIXI",
+      "IYIIIIIIIIIIIIIIIYIXIYI",
+      "IIXIIIIIIIIIIIIIIIXIZIX",
+      "IIYIIIIIIIIIIIIIIIYIXIY",
+      "IIIXIIIIIIIIIIIIIXIXIZI",
+      "IIIYIIIIIIIIIIIIIYIYIXI",
+      "IIIIXIIIIIIIIIIIIIXIXIZ",
+      "IIIIYIIIIIIIIIIIIIYIYIX",
+      "IIIIIXIIIIIYIXIXIIIIIII",
+      "IIIIIYIIIIIZIYIYIIIIIII",
+      "IIIIIIXIIIIIYIXIXIIIIII",
+      "IIIIIIYIIIIIZIYIYIIIIII",
+      "IIIIIIIXIIIXIYIXIIIIIII",
+      "IIIIIIIYIIIYIZIYIIIIIII",
+      "IIIIIIIIXIIIXIYIXIIIIII",
+      "IIIIIIIIYIIIYIZIYIIIIII",
+      "IIIIIIIIIXIXIXIYIIIIIII",
+      "IIIIIIIIIYIYIYIZIIIIIII",
+      "IIIIIIIIIIXIXIXIYIIIIII",
+      "IIIIIIIIIIYIYIYIZIIIIII"
+    ],
+    "sign_vector": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "signed_generators": [
+      "+XIIIIIIIIIIIIIIIIIZIXIX",
+      "+YIIIIIIIIIIIIIIIIIXIYIY",
+      "+IXIIIIIIIIIIIIIIIXIZIXI",
+      "+IYIIIIIIIIIIIIIIIYIXIYI",
+      "+IIXIIIIIIIIIIIIIIIXIZIX",
+      "+IIYIIIIIIIIIIIIIIIYIXIY",
+      "+IIIXIIIIIIIIIIIIIXIXIZI",
+      "+IIIYIIIIIIIIIIIIIYIYIXI",
+      "+IIIIXIIIIIIIIIIIIIXIXIZ",
+      "+IIIIYIIIIIIIIIIIIIYIYIX",
+      "+IIIIIXIIIIIYIXIXIIIIIII",
+      "+IIIIIYIIIIIZIYIYIIIIIII",
+      "+IIIIIIXIIIIIYIXIXIIIIII",
+      "+IIIIIIYIIIIIZIYIYIIIIII",
+      "+IIIIIIIXIIIXIYIXIIIIIII",
+      "+IIIIIIIYIIIYIZIYIIIIIII",
+      "+IIIIIIIIXIIIXIYIXIIIIII",
+      "+IIIIIIIIYIIIYIZIYIIIIII",
+      "+IIIIIIIIIXIXIXIYIIIIIII",
+      "+IIIIIIIIIYIYIYIZIIIIIII",
+      "+IIIIIIIIIIXIXIXIYIIIIII",
+      "+IIIIIIIIIIYIYIYIZIIIIII"
+    ],
+    "logical_x": "+IXIXIIIIIIIIIIIIIXIIIII",
+    "logical_y": "+IYIYIIIIIIIIIIIIIYIIIII",
+    "logical_z": "+IZIZIIIIIIIIIIIIIZIIIII",
+    "f4_basis_xz": [
+      [
+        5242881,
+        262144
+      ],
+      [
+        2228226,
+        524288
+      ],
+      [
+        4456452,
+        1048576
+      ],
+      [
+        655368,
+        2097152
+      ],
+      [
+        1310736,
+        4194304
+      ],
+      [
+        43040,
+        2048
+      ],
+      [
+        86080,
+        4096
+      ],
+      [
+        43136,
+        8192
+      ],
+      [
+        86272,
+        16384
+      ],
+      [
+        43520,
+        32768
+      ],
+      [
+        87040,
+        65536
+      ]
+    ]
+  },
+  "baseline_25_qubit_signed_code": {
+    "source_file": "submission/code.json",
+    "description": "Concatenated [[25, 1, 9]] Bravyi-Kitaev code (logical distance 9, full dual minimum weight 4)",
+    "integer_certificate": {
+      "n": 25,
+      "k": 12,
+      "d_C": 4,
+      "d_logical": 9,
+      "d_dual_full": 4,
+      "C_even": [
+        1,
+        0,
+        75,
+        0,
+        2250,
+        0,
+        183750,
+        360000,
+        2827125,
+        5529600,
+        5638815,
+        1944000,
+        291600
+      ],
+      "A_even": [
+        1,
+        0,
+        75,
+        0,
+        2250,
+        0,
+        183750,
+        -360000,
+        2827125,
+        -5529600,
+        5638815,
+        -1944000,
+        291600
+      ],
+      "B_odd": [
+        0,
+        0,
+        0,
+        0,
+        30000,
+        -54000,
+        932400,
+        -3426480,
+        13122000,
+        -18824400,
+        11178000,
+        -2624400,
+        139968
+      ],
+      "D_odd": [
+        -3,
+        0,
+        -225,
+        0,
+        23250,
+        -54000,
+        381150,
+        -2346480,
+        4640625,
+        -2235600,
+        -5738445,
+        3207600,
+        -734832
+      ],
+      "integer_cutoff_7k_D_at_1_7": 0,
+      "integer_pure_acceptance_3k_A_at_1_3": 191102976,
+      "integer_pure_D_at_1_3": 0,
+      "integer_P_prime_at_1": -286654464,
+      "P_at_999_1000_exact": "17817601327502258978946323937249692340573/62500000000000000000000000000000000",
+      "sturm_roots_0_1": 1,
+      "sturm_roots_above_3_7": 0
+    }
+  }
+}
