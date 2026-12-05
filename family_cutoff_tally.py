@@ -8,8 +8,10 @@ s(P) = (-1)^(wt(P)/2), and logical T-axis decoding).
 Symmetry reductions applied to exhaustively cover the entire family:
   1. F4* scaling invariance: (A, B) ~ (u_A * A, u_B * B) for u_A, u_B in F4*.
   2. Circulant shift invariance: (A, B) ~ (x^s A, x^t B) mod (x^6 - lambda).
-  3. Dihedral reflection/inversion (j -> -j mod 6) and Frobenius conjugation
-     on F4 (relating lambda=2 <-> lambda=3, and preserving lambda=1).
+  3. For lambda = 1: dihedral reflection (j -> -j mod 6), Frobenius conjugation
+     on F4, and their composition (adjoint A -> A^dagger).
+     For lambda = 2: adjoint involution (A, B) -> (A^dagger, B^dagger) in
+     F4[x]/(x^6 - lambda) (preserving lambda = 2 and Hermitian self-orthogonality).
   4. Block-swap symmetry A <-> B (preserving {0, 6, 12, 18} by 0<->6, 12<->18).
   5. Uniform coordinate shortening equivalence across the 24 coordinates:
      within each 6-coordinate circulant block, all 6 shortenings are
@@ -100,9 +102,15 @@ def shift_circ6(a, s, lam):
 
 
 def reflect_circ6(a, lam):
-    """Apply x -> x^-1 mod (x^6 - lambda) (with lambda^-1 = conj(lambda) for lambda in F4*)."""
-    inv_l = F4_INV[lam]
-    return tuple([a[0]] + [F4_MUL[inv_l][a[6 - j]] for j in range(1, 6)])
+    """Apply x -> x^-1 mod (x^6 - lambda) for lambda = 1."""
+    assert lam == 1, "Standalone x -> x^-1 only preserves x^6 - 1"
+    return tuple([a[0]] + [a[6 - j] for j in range(1, 6)])
+
+
+def adjoint_circ6(a, lam):
+    """Apply Hermitian adjoint A -> A^dagger in F4[x]/(x^6 - lambda), preserving lambda and Gram matrix."""
+    conj_l = F4_CONJ[lam]
+    return tuple([F4_CONJ[a[0]]] + [F4_MUL[conj_l][F4_CONJ[a[6 - j]]] for j in range(1, 6)])
 
 
 def canon_circ6(a, lam):
@@ -118,25 +126,39 @@ def canon_circ6(a, lam):
 
 
 def canon_pair(a, b, lam):
-    """Canonicalize parent pair (A, B) under F4* scaling, shifts, swap, Frobenius, and dihedral reflection."""
+    """Canonicalize parent pair (A, B) under F4* scaling, shifts, swap, and self-orthogonality-preserving symmetries."""
     ca = canon_circ6(a, lam)
     cb = canon_circ6(b, lam)
     cands = [(ca, cb), (cb, ca)]
     if lam == 1:
-        # Standalone Frobenius conjugation and dihedral reflection both preserve lambda=1
+        # Standalone Frobenius conjugation, dihedral reflection (x -> x^-1), and adjoint (A -> A^dagger) all preserve lambda=1
         fa = canon_circ6(tuple(F4_CONJ[x] for x in ca), lam)
         fb = canon_circ6(tuple(F4_CONJ[x] for x in cb), lam)
         ra = canon_circ6(reflect_circ6(ca, lam), lam)
         rb = canon_circ6(reflect_circ6(cb, lam), lam)
-        fra = canon_circ6(tuple(F4_CONJ[x] for x in reflect_circ6(ca, lam)), lam)
-        frb = canon_circ6(tuple(F4_CONJ[x] for x in reflect_circ6(cb, lam)), lam)
-        cands.extend([(fa, fb), (fb, fa), (ra, rb), (rb, ra), (fra, frb), (frb, fra)])
+        ada = canon_circ6(adjoint_circ6(ca, lam), lam)
+        adb = canon_circ6(adjoint_circ6(cb, lam), lam)
+        cands.extend([(fa, fb), (fb, fa), (ra, rb), (rb, ra), (ada, adb), (adb, ada)])
     else:
-        # For lambda=2, dihedral reflection (lambda -> lambda^-1 = 3) composed with Frobenius (3 -> 2) preserves lambda=2
-        fra = canon_circ6(tuple(F4_CONJ[x] for x in reflect_circ6(ca, lam)), lam)
-        frb = canon_circ6(tuple(F4_CONJ[x] for x in reflect_circ6(cb, lam)), lam)
-        cands.extend([(fra, frb), (frb, fra)])
+        # For lambda=2, the adjoint (A, B) -> (A^dagger, B^dagger) preserves lambda=2 and Hermitian self-orthogonality
+        ada = canon_circ6(adjoint_circ6(ca, lam), lam)
+        adb = canon_circ6(adjoint_circ6(cb, lam), lam)
+        cands.extend([(ada, adb), (adb, ada)])
     return min(cands)
+
+
+def assert_hermitian_self_orthogonal_24(rows):
+    """Explicit full 12x12 Hermitian Gram matrix check (G H G^dagger = 0 mod 2) on [24, 12]_4 parent."""
+    assert len(rows) == 12
+    for i in range(12):
+        ri = rows[i]
+        for j in range(i, 12):
+            rj = rows[j]
+            ip = 0
+            for c in range(24):
+                if ri[c] and rj[c]:
+                    ip ^= F4_MUL[ri[c]][F4_CONJ[rj[c]]]
+            assert ip == 0, f"Hermitian Gram matrix nonzero at ({i}, {j}): {ip}"
 
 
 def build_four_circ_24(a, b, lam):
@@ -281,6 +303,7 @@ def run_family_cutoff_tally():
     no_wt2_codes = []
     for lam, a, b in canon_parents:
         rows = build_four_circ_24(a, b, lam)
+        assert_hermitian_self_orthogonal_24(rows)
         xz = f4_rows_to_xz(rows)
         if has_wt_le2_24(xz):
             continue
@@ -348,13 +371,12 @@ def run_family_cutoff_tally():
         if cutoff_7k_D >= 0:
             P_t = [D_odd[m] * (3 ** (11 - m)) for m in range(12)]
             P_prime_1 = sum(m * P_t[m] for m in range(1, 12))
+            # Exact greatest-root test: P(q_bench) >= 0 AND 0 Sturm roots in (q_bench, 1) with P'(1) < 0
             if P_prime_1 < 0 and _sturm_roots_above_3_7(P_t) == 0:
                 if cutoff_7k_D == 0:
                     attaining_3_7 += 1
                 else:
                     below_3_7 += 1
-            elif cutoff_7k_D > 0 and P_prime_1 < 0:
-                below_3_7 += 1
 
     return {
         "total_canonical_parents": len(canon_parents),

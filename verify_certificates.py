@@ -478,12 +478,13 @@ def main():
     from family_cutoff_tally import run_family_cutoff_tally
 
     tally = run_family_cutoff_tally()
-    assert tally["total_canonical_parents"] == 405
-    assert tally["total_canonical_representatives"] == 1620
-    assert tally["without_wt2_count"] == 1612
-    assert tally["pass_A13_gt0_and_D13_eq0"] == 380
-    assert tally["attaining_floor_3_7"] == 4
-    assert tally["below_3_7"] == 0
+    expected_tally = cert["family_floor"]["canonical_orbit_tally"]
+    assert tally["total_canonical_parents"] == expected_tally["total_canonical_parents"] == 355
+    assert tally["total_canonical_representatives"] == expected_tally["total_canonical_representatives"] == 1420
+    assert tally["without_wt2_count"] == expected_tally["without_wt2_count"] == 1412
+    assert tally["pass_A13_gt0_and_D13_eq0"] == expected_tally["pass_A13_gt0_and_D13_eq0"] == 380
+    assert tally["attaining_floor_3_7"] == expected_tally["attaining_floor_3_7"] == 4
+    assert tally["below_3_7"] == expected_tally["below_3_7"] == 0
     print(
         f"[PASS] Family-wide integer cutoff tally: "
         f"canon_parents={tally['total_canonical_parents']}, "

@@ -276,6 +276,14 @@ def exact_certify_threshold(P_t, q_target=Fraction(3, 7)):
             and P_at_target == 0
             and roots_above_target == 0
         ),
+        "improves_benchmark": (
+            P_at_1 == 0
+            and P_prime_at_1 < 0
+            and P_below_1_m3 > 0
+            and P_below_1_m6 > 0
+            and P_at_target > 0
+            and roots_above_target == 0
+        ),
     }
 
 

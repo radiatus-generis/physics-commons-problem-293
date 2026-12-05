@@ -6,10 +6,11 @@
     "total_parents_prefiltered_wt_le_2": 36,
     "total_coordinate_labelled_spans_visited": 246384,
     "canonical_orbit_tally": {
-      "equivalence_relation": "F4* scaling, circulant shifts, dihedral reflection/inversion, Frobenius conjugation, block-swap A<->B, and uniform 24-coordinate block-orbit shortening {0,6,12,18}",
-      "total_canonical_parents": 405,
-      "total_canonical_representatives": 1620,
-      "without_wt2_count": 1612,
+      "equivalence_relation": "F4* scaling, circulant shifts, block-swap A<->B, uniform 24-coordinate block-orbit shortening {0,6,12,18}; plus for lambda=1: dihedral reflection x->x^-1, Frobenius conjugation, and adjoint A->A^dagger; for lambda=2: adjoint involution (A,B)->(A^dagger,B^dagger)",
+      "hermitian_gram_check": "G H G^dagger = 0 (mod 2) verified across all 12 generators of every [24,12]_4 canonical parent before shortening",
+      "total_canonical_parents": 355,
+      "total_canonical_representatives": 1420,
+      "without_wt2_count": 1412,
       "pass_A13_gt0_and_D13_eq0": 380,
       "attaining_floor_3_7": 4,
       "below_3_7": 0

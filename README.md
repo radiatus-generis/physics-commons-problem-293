@@ -16,16 +16,20 @@ For the signed equality witness `4circ24_L1_c0` ($n=23$, in `certificates/cutoff
 `family_cutoff_tally.py` (invoked automatically by `verify_certificates.py`) reproduces the full canonical shortened four-circulant $[24, 12]_4 \to [23, 11]_4$ sweep from scratch using exact integer/`Fraction` arithmetic under the following exact monomial/permutation equivalence relation:
 1. **$\mathbb{F}_4^*$ scaling invariance:** $(A, B) \sim (u_A A, u_B B)$ for $u_A, u_B \in \mathbb{F}_4^*$.
 2. **Circulant shift invariance:** $(A, B) \sim (x^s A, x^t B) \pmod{x^6 - \lambda}$.
-3. **Dihedral reflection/inversion ($x \mapsto x^{-1}$) & Frobenius conjugation ($\mathbb{F}_4$):** relating $\lambda = 2 \leftrightarrow \lambda = 3$ and preserving $\lambda = 1$ (and composed with conjugation for $\lambda = 2$).
+3. **Conjugate / adjoint / reflection symmetries:**
+   - For $\lambda = 1$: dihedral reflection ($x \mapsto x^{-1}$), Frobenius conjugation on $\mathbb{F}_4$, and their composition (adjoint $A \mapsto A^\dagger$).
+   - For $\lambda = 2$: adjoint involution $(A, B) \mapsto (A^\dagger, B^\dagger)$ in $\mathbb{F}_4[x]/(x^6 - \lambda)$ (which preserves $\lambda = 2$ and Hermitian self-orthogonality; standalone $x \mapsto x^{-1}$ maps $\lambda = 2 \leftrightarrow \lambda = 3$ and is omitted from the $\lambda = 2$ generator set).
 4. **Block-swap symmetry:** $A \leftrightarrow B$ (permuting $\{0, 6, 12, 18\}$ via $0 \leftrightarrow 6$, $12 \leftrightarrow 18$).
 5. **Uniform 24-coordinate shortening equivalence:** within each 6-coordinate circulant block, all 6 shortenings are equivalent under simultaneous circulant shift, reducing all 24 coordinates of a parent to the 4 block-orbit representatives $\{0, 6, 12, 18\}$.
 
-Applying the no-weight-two-word filter to the parent $[24, 12]_4$ codes yields the exact reproducible integer cutoff tally:
-- **Total canonical parent pairs:** `405` (`1,620` canonical shortened representatives across $\{0, 6, 12, 18\}$)
-- **Shortened representatives without weight-two words:** `1,612`
+Every $[24, 12]_4$ canonical parent representative passes an explicit **full $12 \times 12$ Hermitian Gram matrix check** ($G H G^\dagger = 0 \pmod 2$ across all 12 generators) **before shortening**. Applying the no-weight-two-word filter to the parent $[24, 12]_4$ codes yields the exact reproducible integer cutoff tally:
+- **Total canonical parent pairs:** `355` (`107` at $\lambda = 1$ and `248` at $\lambda = 2$; `1,420` canonical shortened representatives across $\{0, 6, 12, 18\}$)
+- **Shortened representatives without weight-two words:** `1,412`
 - **Passing $A(1/3) > 0$ and $D(1/3) = 0$:** `380`
 - **Attaining the global floor $q_* = 3/7$:** `4`
 - **With $q_* < 3/7$:** `0`
+
+**Exact Greatest-Root Test:** Any claimed improvement over the benchmark $q_{\text{bench}} = 3/7$ (or equality at $q_{\text{bench}}$) is required to satisfy the **exact greatest-root test**: $P(q_{\text{bench}}) = 0$ (for equality) or $P(q_{\text{bench}}) > 0$ (for strict improvement) **AND** $0$ exact `Fraction` Sturm roots in $(q_{\text{bench}}, 1)$ with $P'(1) < 0$ (and $P(1-\epsilon) > 0$ immediately below $t=1$). Checking positivity of the difference polynomial $D(p)$ at a single point or at $q_{\text{bench}}$ alone is **insufficient** without ruling out roots in $(q_{\text{bench}}, 1)$, because a polynomial with $P(q_{\text{bench}}) > 0$ and $P'(1) < 0$ can still have an even number of roots in $(q_{\text{bench}}, 1)$, which would place the true greatest root $q_*$ strictly above $q_{\text{bench}}$.
 
 *(Note: In `stage3_f4_v3.c`, `246,384` is the unquotiented count of **distinct coordinate-labelled spans visited**—distinct $\mathbb{F}_2$-linear symplectic subspaces in canonical GF(2) RREF before quotienting by circulant shifts, dihedral reflection, and $\mathbb{F}_4$-monomial equivalences—not a count of inequivalent codes.)*
 
@@ -82,7 +86,7 @@ gcc -O3 -march=native -fopenmp -Wall -Wextra stage3_f4_v3.c -o stage3_f4_v3 -lm
 
 ## Files
 
-- `certificates/cutoff_sign_certificate.json`, `verify_certificates.py`, & `family_cutoff_tally.py` — Standalone deterministic integer cutoff-sign certificate ($7^k D(1/7) = 0$, $3^k A(1/3) > 0$, $P'(1) < 0$, $P(999/1000) > 0$, exact Sturm root count $0$ on $(3/7, 1)$), explicit signed equality witness (`4circ24_L1_c0`, 22 stabilizer generators + canonical $M_3$-preserving sign vector + logical $T$-axis operators $\bar{X}, \bar{Z}, \bar{Y} = i\bar{X}\bar{Z}$, full $2^{22}$ signed stabilizer group & 4 logical cosets replay), and reproducible family-wide integer cutoff tally (`405` canonical parents, `1,620` canonical representatives, `1,612` without weight-two words, `380` passing $A(1/3)>0, D(1/3)=0$, `4` attaining $3/7$, `0` with $q_* < 3/7$).
+- `certificates/cutoff_sign_certificate.json`, `verify_certificates.py`, & `family_cutoff_tally.py` — Standalone deterministic integer cutoff-sign certificate ($7^k D(1/7) = 0$, $3^k A(1/3) > 0$, $P'(1) < 0$, $P(999/1000) > 0$, exact Sturm root count $0$ on $(3/7, 1)$), explicit signed equality witness (`4circ24_L1_c0`, 22 stabilizer generators + canonical $M_3$-preserving sign vector + logical $T$-axis operators $\bar{X}, \bar{Z}, \bar{Y} = i\bar{X}\bar{Z}$, full $2^{22}$ signed stabilizer group & 4 logical cosets replay), and reproducible family-wide integer cutoff tally (`355` canonical parents, `1,420` canonical representatives, `1,412` without weight-two words, `380` passing $A(1/3)>0, D(1/3)=0$, `4` attaining $3/7$, `0` with $q_* < 3/7$, with full $12 \times 12$ Hermitian Gram matrix checks before shortening and exact greatest-root enforcement).
 - `REPORT.md` — Technical report of the canonical shortened four-circulant sweep, $n=27$ direct-extension parity lemma, canonical pure-input obstruction at $n=21, 27$, and sampled automorphism/SA searches.
 - `stage3_f4_v3.c` — OpenMP C enumerator and L1-guided SA solver with **numerical** `long double` Sturm greatest-root estimates in $(0, 1)$, positive pure-input acceptance filter $A(1/3) > 0$, canonical GF(2) span tracking, and deterministic `--seed`/`--steps` support.
 - `gen_automorph.py` — Deterministic $\mathbb{F}_4[x]/(x^{b_i}-1)$ primary-component candidate generator covering $n \in \{21, 23, 25, 27\}$.
@@ -98,9 +102,10 @@ gcc -O3 -march=native -fopenmp -Wall -Wextra stage3_f4_v3.c -o stage3_f4_v3 -lm
 - **GF(4) stabilizer codes:** A. R. Calderbank, E. M. Rains, P. W. Shor, and N. J. A. Sloane, *Quantum error correction via codes over GF(4)*, IEEE Trans. Inform. Theory 44(4), 1369–1387 (1998), <https://arxiv.org/abs/quant-ph/9608006>.
 - **Quantum erasure channel codes:** M. Grassl, T. Beth, and T. Pellizzari, *Codes for the quantum erasure channel*, Phys. Rev. A 56, 33–38 (1997), <https://arxiv.org/abs/quant-ph/9610042>.
 - **Five-qubit threshold & concatenated `[[25, 1, 9]]` code:** S. Bravyi and A. Kitaev, *Universal quantum computation with ideal Clifford gates and noisy ancillas*, Phys. Rev. A 71, 022316 (2005), <https://arxiv.org/abs/quant-ph/0403025> (§V after Eq. (23) and Fig. 2).
+- **Four-circulant Hermitian self-dual codes over $\mathbb{F}_4$:** M. Harada, *A method for constructing quaternary Hermitian self-dual codes and an application to quantum codes*, Des. Codes Cryptogr. 92, 2927–2948 (2024), <https://arxiv.org/abs/2401.15265>.
 - **Magic-state distillation problem & signed weight enumerators:**
   - B. W. Reichardt, *Quantum universality from magic states distillation applied to CSS codes*, Quantum Inf. Process. 4, 251–264 (2005), <https://arxiv.org/abs/quant-ph/0411036>.
   - P. Rall, *Signed quantum weight enumerators characterize qubit magic state distillation*, <https://arxiv.org/abs/1702.06990> (2017).
-  - A. R. Kalra and S. Prakash, *Invariant Theory, Magic State Distillation, and Bounds on Classical Codes*, <https://arxiv.org/abs/2501.10163> (2025/2026).
+  - A. R. Kalra and S. Prakash, *Invariant Theory, Magic State Distillation, and Bounds on Classical Codes*, <https://arxiv.org/abs/2501.10163> (2025/2026), Section 3.1 and Eq. (3.4) (T-type magic-state distillation threshold criterion / pure-input acceptance condition and canonical length restriction).
   - M. Zurel, S. Jana, and N. de Silva, *High-threshold magic state distillation with quantum quadratic residue codes*, Quantum Sci. Technol. 11, 045052 (2026), <https://arxiv.org/abs/2603.18560>.
   - Open Quantum Problems, Problem A40: <https://openquantumproblems.com/p/A40>.
